@@ -67,7 +67,16 @@ cod = lambda v: (re.match(r"\s*(\d+)", str(v)) or [None, None])[1]
 def ler_metas(aba, dia_padrao=None, sem_meta_ok=False):
     """Metas de uma aba. HUB: linha sem DIA usa o dia_padrao e, com sem_meta_ok, linha sem META entra com meta 0."""
     try:
-        m = pd.read_excel(ARQ_METAS, sheet_name=aba, engine="calamine")
+        try:
+            m = pd.read_excel(ARQ_METAS, sheet_name=aba, engine="calamine")
+        except PermissionError:   # planilha aberta no Excel: lê uma cópia (o Excel permite copiar mesmo aberta)
+            import subprocess, tempfile
+            copia = Path(tempfile.gettempdir()) / "beauty_metas_copia.xlsx"
+            ps = ("$i=[IO.File]::Open($env:ORIG,'Open','Read','ReadWrite,Delete');$o=[IO.File]::Create($env:DEST);"
+                  "$i.CopyTo($o);$o.Close();$i.Close()")
+            subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True,
+                           env={**__import__("os").environ, "ORIG": str(ARQ_METAS), "DEST": str(copia)})
+            m = pd.read_excel(copia, sheet_name=aba, engine="calamine")
     except ValueError:
         return pd.DataFrame(columns=["id", "nome", "praca", "gvo", "meta", "dia"])
     m.columns = [str(c).strip().upper() for c in m.columns]
