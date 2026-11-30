@@ -186,7 +186,7 @@ select{background:var(--background)}
 .tab{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--card);border-radius:12px;padding:9px 16px;font-weight:800;color:var(--muted-fg)}
 .tab:hover{color:var(--foreground)}
 .tab.on{background:var(--primary);color:var(--primary-fg);border-color:var(--primary)}
-.tab.rk{margin-left:auto;border:2px solid var(--primary);color:var(--primary);text-transform:uppercase;font-family:var(--font-display);letter-spacing:.04em}
+.tab.rk{border:2px solid var(--primary);color:var(--primary);text-transform:uppercase;font-family:var(--font-display);letter-spacing:.04em}
 .tab.rk.on{background:var(--primary);color:var(--primary-fg);border-color:var(--primary)}
 @media (max-width:640px){.tab.rk{margin-left:0}}
 .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -279,7 +279,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
   .bwlogo .b1,.bwlogo .b2{font-size:40px}
   .chips{width:100%} .glass{padding:7px 12px;font-size:13px}
   .tabs .tab{flex:1 1 auto;justify-content:center;padding:9px 10px}
-  .tab.rk{flex-basis:100%}
+  .tab.rk{flex-basis:auto}
   .kpi{padding:14px 16px} .kpi .val{font-size:22px} .kpi.hero2 .val{font-size:30px}
   .card-hd{padding:14px 16px} .card-hd h2{font-size:16px}
   .cl{padding:10px 16px} .tleg{padding:10px 16px}
@@ -695,9 +695,9 @@ function comunicacao(){
 }
 function tabelaRanking(ls){
  const g={};ls.forEach(l=>{const k=l[S.rk];const x=g[k]=g[k]||{nome:k,meta:0,real:0,mv:0,rv:0,md:0,rd:0,nv:0,nd:0};
-  x.meta+=l.meta;x.real+=l.real;if(l.canal==='vd'){x.md+=l.meta;x.rd+=l.real;x.nd++}else{x.mv+=l.meta;x.rv+=l.real;x.nv++}});
+  x.meta+=l.meta;if(l.meta>0)x.real+=l.real;if(l.canal==='vd'){x.md+=l.meta;x.rd+=l.real;x.nd++}else{x.mv+=l.meta;x.rv+=l.real;x.nv++}});
  const rows=Object.values(g);const nomeV=VISOES.find(v=>v[0]===S.rk)[1];
- const canal=(r,m,v,n,t)=>n?`${t} ${kbrl(v)} de ${kbrl(m)} (${pct(m?v/m:0)})`:'';
+ const canal=(r,m,v,n,t)=>!n?'':m?`${t} ${kbrl(v)} de ${kbrl(m)} (${pct(v/m)})`:`${t} ${kbrl(v)} sem meta, fora do %`;
  const cols=[{k:'nome',t:nomeV,v:r=>r.nome,h:r=>`<p class="nm">${esc(r.nome)}</p><p class="sub">${[canal(r,r.mv,r.rv,r.nv,'Varejo'),canal(r,r.md,r.rd,r.nd,'VD')].filter(Boolean).join(' · ')}</p>`},...colsBase(),colGap];
  const seg=`<div class="filter" style="border-bottom:1px solid var(--border)"><div class="fld"><label>Ver ranking por</label><div class="seg" role="group">${VISOES.map(([k,t])=>`<button type="button" class="${S.rk===k?'on':''}" data-rk="${k}">${t}</button>`).join('')}</div></div></div>`;
  return tabela('rk_'+S.rk,`Ranking por ${nomeV} · Varejo + VD`,`Meta e realizado dos dois canais somados${S.rk==='gvo'?' (gestor que cuida de lojas e de ERs aparece uma vez só)':''}`,cols,rows,seg,LEG);
@@ -714,9 +714,9 @@ function registrarAcesso(){
 function render(){
  registrarAcesso();
  document.querySelectorAll('[data-visao]').forEach(b=>b.classList.toggle('on',b.dataset.visao===S.visao));$('lDia').textContent=S.visao==='mes'?'Mês até o dia':'Dia';
- $('tabs').innerHTML=CANAIS.map(([k,t,i])=>`<button class="tab ${S.canal===k?'on':''}" data-canal="${k}">${ic(i)}${t}</button>`).join('')+
-  `<button class="tab rk ${S.canal==='ranking'?'on':''}" data-canal="ranking">${ic('trophy')}Ranking</button>`+
-  `<button class="tab rk ${S.canal==='com'?'on':''}" data-canal="com">${ic('message-circle')}Comunicação</button>`;
+ $('tabs').innerHTML=`<button class="tab rk ${S.canal==='ranking'?'on':''}" data-canal="ranking">${ic('trophy')}Ranking</button>`+
+  CANAIS.map(([k,t,i])=>`<button class="tab ${S.canal===k?'on':''}" data-canal="${k}">${ic(i)}${t}</button>`).join('');
+
  const ls=linhas(),a=agg(S.canal==='hub'?ls.filter(l=>l.meta>0):ls);
  $('aviso').innerHTML=!ls.length?'<div class="aviso">Sem meta para este filtro.</div>':'';
  kpis(a,ls);
