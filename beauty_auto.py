@@ -14,11 +14,13 @@ Uso:
                                    desde a última publicação. O que acontece fica em "Acompanhamento Beauty Week/atualizacao_automatica.log".
 """
 import json
+import re
+import shutil
 import os
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -78,27 +80,35 @@ def pronto(sig, ler=assinatura):
     return True
 
 
-def publicar(resumo):
-    """Grava o DADOS como commit em main e develop sem trocar de branch."""
-    blob = git("hash-object", "-w", DADOS)
-    msg = f"Acompanhamento Diário: atualização automática ({resumo})\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+def publicar(resumo, arquivos=None, titulo="Acompanhamento Diário: atualização automática"):
+    """Grava os arquivos (padrão: DADOS) como um commit em main e develop sem trocar de branch."""
+    arquivos = arquivos or [DADOS]
+    blobs = {a: git("hash-object", "-w", a) for a in arquivos}
+    msg = f"{titulo} ({resumo})\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     atual = git("branch", "--show-current")
     mudou = False
     for b in BRANCHES:
-        if git("rev-parse", f"{b}:{DADOS}") == blob:
+        def no_branch(a):
+            try:
+                return git("rev-parse", f"{b}:{a}")
+            except RuntimeError:
+                return None
+        novos = {a: h for a, h in blobs.items() if no_branch(a) != h}
+        if not novos:
             continue  # já está igual nessa branch
         idx = BASE / ".git" / f"beauty_auto_{b}.index"
         env = {**os.environ, "GIT_INDEX_FILE": str(idx)}
         try:
             git("read-tree", b, env=env)
-            git("update-index", "--add", "--cacheinfo", f"100644,{blob},{DADOS}", env=env)
+            for a, h in novos.items():
+                git("update-index", "--add", "--cacheinfo", f"100644,{h},{a}", env=env)
             arvore = git("write-tree", env=env)
         finally:
             idx.unlink(missing_ok=True)
         commit = git("commit-tree", arvore, "-p", b, "-m", msg)
         git("update-ref", f"refs/heads/{b}", commit)
         if b == atual:
-            git("reset", "-q", "--", DADOS)  # deixa o índice da branch aberta em dia com o commit novo
+            git("reset", "-q", "--", *novos)  # deixa o índice da branch aberta em dia com o commit novo
         mudou = True
     if not mudou:
         log("Dados iguais aos já publicados; nada a enviar.")
@@ -106,6 +116,53 @@ def publicar(resumo):
     for b in BRANCHES:  # uma de cada vez
         git("push", "-q", "origin", b)
     log(f"Publicado nas branches {' e '.join(BRANCHES)}: {resumo}")
+
+
+# ---------------------------------------------------------------- painel do mês (fechamento D-1)
+PASTA_DADOS = BASE / "Dados"
+MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
+NOME_DIA = re.compile(r"cupom_venda_(\d{4}-\d{2}-\d{2})_a_(\d{4}-\d{2}-\d{2})")
+
+
+def coberto(dia):
+    """O dia já está num arquivo de vários dias do painel (ex.: cupom_venda_2026-11-19_a_2026-11-22)."""
+    for a in PASTA_DADOS.rglob("cupom_venda_*_a_*.xlsx"):
+        m = NOME_DIA.fullmatch(a.stem)
+        if m and "Hoje" not in a.parts and m[1] != m[2] and m[1] <= dia <= m[2]:
+            return True
+    return False
+
+
+def fechar_dias():
+    """Cupons de dias já encerrados (REALIZADOS/VAREJO, últimos 7 dias) vão para Dados/<Mês> quando são mais novos que
+    o que o painel tem; se algum entrou, roda o processar_dados.py e publica os dados do painel do mês."""
+    hoje = date.today()
+    copiados = []
+    for a in sorted(PASTAS[0].glob("cupom_venda_*_a_*.xlsx")):
+        m = NOME_DIA.fullmatch(a.stem)
+        if not m or m[1] != m[2] or not (hoje - timedelta(days=7)).isoformat() <= m[1] < hoje.isoformat():
+            continue
+        destino = PASTA_DADOS / MESES[int(m[1][5:7]) - 1] / a.name
+        if destino.exists() and destino.stat().st_mtime >= a.stat().st_mtime:
+            continue  # o painel já tem esse dia igual ou mais novo
+        if not destino.exists() and coberto(m[1]):
+            continue
+        destino.parent.mkdir(exist_ok=True)
+        shutil.copy2(a, destino)
+        copiados.append(m[1])
+        log(f"Painel do mês: {a.name} copiado para {destino.parent.relative_to(BASE)}")
+    if not copiados:
+        return
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    r = subprocess.run([sys.executable, "processar_dados.py"], cwd=BASE, capture_output=True, text=True, encoding="utf-8", env=env)
+    if r.returncode:
+        raise RuntimeError("processar_dados.py falhou:\n" + (r.stderr or r.stdout)[-1500:])
+    for l in r.stdout.splitlines():
+        if l.startswith(("Receita do mês", "Vs 20", "Atenção")):
+            log("  " + l)
+    arquivos = ["data/pulsar.json", "data/meses.json"] + sorted(str(x.relative_to(BASE)).replace("\\", "/") for x in (BASE / "data").glob("pulsar_*.json"))
+    ult = max(copiados)
+    publicar(f"dados até {ult[8:]}/{ult[5:7]}", arquivos, "Painel do mês: fechamento automático")
 
 
 def atualizar():
@@ -122,6 +179,16 @@ def atualizar():
 
 
 def uma_vez():
+    try:
+        acompanhamento()
+    finally:
+        try:
+            fechar_dias()
+        except Exception as e:
+            log(f"ERRO no fechamento do painel do mês: {e}")
+
+
+def acompanhamento():
     sig = assinatura_com_metas()
     try:
         antes = tuple(tuple(x) for x in json.loads(ESTADO.read_text(encoding="utf-8")))
