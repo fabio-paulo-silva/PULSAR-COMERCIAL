@@ -319,7 +319,7 @@ def montar(metas, real, centros, extra):
     lojas = []
     for r in metas.itertuples():
         hs = [0.0] * 24
-        if (r.id, r.dia) in tot.index:
+        if (r.id, r.dia) in tot.index and (r.id, r.dia) in hora.index:   # dia sem hora (fechamento do painel do mês): só o total
             for hh, v in hora.loc[(r.id, r.dia)].items():
                 hs[int(hh)] = round(float(v), 2)
         lojas.append({"id": r.id, "nome": str(r.nome).strip().title(), "praca": r.praca, "regional": reg.get(r.praca, "—"),

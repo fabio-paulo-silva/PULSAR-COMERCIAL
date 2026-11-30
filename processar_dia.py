@@ -1,0 +1,257 @@
+"""PULSAR COMERCIAL - Acompanhamento Diário (Varejo, VD e Total canais), visão do dia e do mês.
+
+Mesmo racional do acompanhamento da Beauty Week (processar_beauty.py), para todos os dias do mês. Grava data/dia.json.
+
+Metas
+  Varejo: meta diária de cada loja do mês, a mesma do painel do mês: Metas/Metas_Canal_Loja.xlsx (diarizada), trocada pela
+          meta mensal de "Metas/METAS <MÊS> VAREJO*.xlsx" quando houver, e lojas de Rua e Galeria sem meta aos domingos.
+  VD e HUB: Acompanhamento Beauty Week/METAS/METAS DIA.xlsx, abas VD e HUB (PDV, ER/LOJA, PRAÇA, GVO, META, DIA).
+          Dia sem linha na aba = ER sem meta (aparece com o realizado e "sem meta").
+  Praça e GVO: os da planilha METAS DIA (última linha de cada PDV), senão os do dCentros.
+
+Realizado
+  Dia com arquivo em Acompanhamento Beauty Week/REALIZADOS (ou Dados/Hoje): pelo arquivo, com a venda de cada hora.
+  Varejo sem arquivo do dia: o fechamento do painel do mês (data/pulsar_AAAA-MM.json), sem as horas.
+  VD: só os dias com arquivo de pedidos.
+
+Curva do dia (quanto se vende em cada hora), por canal (Varejo ainda separa shopping x demais):
+  1. média dos últimos 4 dias fechados com arquivo do mesmo dia da semana; 2. do mesmo tipo de dia (útil, sábado, domingo);
+  3. Varejo: mesmo dia da semana nos arquivos do mês e do mês anterior em Dados/ (cupons por hora);
+     VD: média dos dias fechados; 4. uniforme no horário de funcionamento.
+  Os dias da Beauty Week (26 a 29/11/2026) só entram se não houver outro dia, porque a venda por hora foi fora do padrão.
+Projeção do dia: igual à da Beauty Week, com A = atingimento dos dias já fechados do mês.
+"""
+import json
+from datetime import date, datetime
+
+import pandas as pd
+
+import processar_beauty as pb
+import processar_dados as p
+from processar_hoje import receita_por_hora
+
+ARQ_SAIDA = p.BASE / "data" / "dia.json"
+FORA_DO_PADRAO = {"2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29"}   # Beauty Week
+TIPO = ["dias úteis"] * 5 + ["sábados", "domingos"]
+tipo_dia = lambda x: TIPO[pd.Timestamp(x).dayofweek]
+media = lambda cs: [round(sum(c[i] for c in cs) / len(cs), 5) for i in range(24)] if cs else None
+fmt = lambda d: f"{d[8:]}/{d[5:7]}"
+
+
+def uniforme(abre, fecha):
+    s = [1.0 if abre <= h < fecha else 0.0 for h in range(24)]
+    return [round(x / sum(s), 5) for x in s]
+
+
+def metas_varejo(ini, fim, centros):
+    m = p.ler_metas(ini.year)
+    m = m[(m["data"] >= ini) & (m["data"] <= fim)]
+    meta_mes, info, arq = p.ler_meta_mensal(ini.month)
+    if meta_mes is not None:
+        m = p.diarizar(m, meta_mes, info)
+        print(f"  Metas Varejo: {arq.name} (R$ {meta_mes.sum():,.0f}), diarizadas pelo formato de {p.ARQ_METAS.name}")
+    else:
+        print(f"  Metas Varejo: {p.ARQ_METAS.name} (R$ {m['meta'].sum():,.0f})")
+    return p.sem_domingo(m, centros)
+
+
+def cadastro(aba):
+    """Última linha de cada PDV da aba da METAS DIA (nome, praça, GVO), mesmo sem meta."""
+    n = len(pb.AVISOS)
+    try:
+        m = pb.ler_metas(aba, dia_padrao="2000-01-01", sem_meta_ok=True)
+        del pb.AVISOS[n:]   # metas repetidas são avisadas na leitura das metas, não aqui
+    except Exception:
+        return pd.DataFrame(columns=["id", "nome", "praca", "gvo"]).set_index("id")
+    return m.sort_values("dia").drop_duplicates("id", keep="last").set_index("id")[["nome", "praca", "gvo"]]
+
+
+def grade(ids, dias, metas, cad, centros, hoje):
+    """Uma linha por PDV e dia do mês (meta do dia ou 0) no formato de pb.montar. Dias futuros só com meta."""
+    linhas = []
+    for i in ids:
+        c = cad.loc[i] if i in cad.index else None
+        cen = centros.loc[i] if i in centros.index else None
+        nome = c["nome"] if c is not None else (cen["LOJA"] if cen is not None else i)
+        praca = c["praca"] if c is not None else (cen["PRAÇA"] if cen is not None else "—")
+        gvo = c["gvo"] if c is not None else (cen["GVO"] if cen is not None else "—")
+        for d in dias:
+            mt = float(metas.get((i, d), 0.0))
+            if d > hoje and mt <= 0:
+                continue
+            linhas.append({"id": i, "nome": nome, "praca": praca, "gvo": gvo, "meta": mt, "dia": d})
+    return pd.DataFrame(linhas, columns=["id", "nome", "praca", "gvo", "meta", "dia"])
+
+
+def varejo_do_painel(ini, dias_arquivo):
+    """Fechamento do painel do mês (pulsar_AAAA-MM.json) dos dias sem arquivo de cupons: realizado, boletos, itens e B1."""
+    arq = p.BASE / "data" / f"pulsar_{ini:%Y-%m}.json"
+    if not arq.exists():
+        return pd.DataFrame(columns=["id", "dia", "hm", "valor", "bol", "it", "b1"]), None
+    P = json.loads(arq.read_text(encoding="utf-8"))
+    fr = []
+    for l in P["lojas"]:
+        for k, v in enumerate(l.get("rec") or []):
+            d = (ini + pd.Timedelta(days=k)).strftime("%Y-%m-%d")
+            if d in dias_arquivo or not (v or (l.get("bol") or [0] * 99)[k]):
+                continue
+            g = lambda c: float((l.get(c) or [0] * 99)[k] or 0)
+            fr.append({"id": l["id"], "dia": d, "hm": None, "valor": float(v), "bol": g("bol"), "it": g("it"), "b1": g("b1")})
+    return pd.DataFrame(fr, columns=["id", "dia", "hm", "valor", "bol", "it", "b1"]), P.get("ontem")
+
+
+def hist_dados(ini):
+    """Venda por loja, dia e hora dos arquivos do mês e do mês anterior em Dados/ (cache por arquivo)."""
+    ant = (ini - pd.Timedelta(days=1))
+    meses = {(ini.year, ini.month), (ant.year, ant.month)}
+    arqs = [a for a in sorted(p.PASTA_VENDAS.rglob("cupom_venda*.xlsx")) if not a.name.startswith("~$")
+            and "Hoje" not in a.parts and p.mes_do_arquivo(a) in meses]
+    if not arqs:
+        return None
+    h = pd.concat([receita_por_hora(a) for a in arqs], ignore_index=True)
+    return pd.DataFrame({"id": h["loja"], "d": h["data"].dt.strftime("%Y-%m-%d"), "h": h["hora"], "v": h["rec"]})
+
+
+def projecao(dias, rv, rd, lv, ld, shopping, hist, hoje):
+    v_h, d_h = pb.por_hora(rv.dropna(subset=["hm"])), pb.por_hora(rd)
+    tipo = lambda df: {"shopping": pb.partes(df[df["id"].isin(shopping)]), "demais": pb.partes(df[~df["id"].isin(shopping)])}
+    ok_v = lambda c: c and c["shopping"] and c["demais"]
+    pad_v = {"shopping": uniforme(10, pb.FECHA_SHOPPING), "demais": uniforme(9, pb.FECHA_DEMAIS)}
+    pad_d = uniforme(pb.VD_ABRE, pb.VD_FECHA)
+    out = {c: {"curvas": {}, "refs": {}, "prior": {}, "base": {}} for c in ("varejo", "vd")}
+    cache_v, cache_d = {}, {}
+    cv = lambda x: cache_v.setdefault(x, tipo(v_h[v_h["d"] == x]))
+    cd = lambda x: cache_d.setdefault(x, pb.partes(d_h[d_h["d"] == x]))
+
+    def escolher(fech, d, curva, ok):
+        normais = [x for x in fech if x not in FORA_DO_PADRAO]
+        for rot, cands in ((f"média das últimas {SEMANA[pd.Timestamp(d).dayofweek]}s", [x for x in normais if pd.Timestamp(x).dayofweek == pd.Timestamp(d).dayofweek]),
+                           (f"média dos últimos {tipo_dia(d)}", [x for x in normais if tipo_dia(x) == tipo_dia(d)])):
+            cs = [x for x in cands if ok(curva(x))][-4:]
+            if cs:
+                return cs, f"{rot} ({', '.join(fmt(x) for x in cs)})"
+        return [], None
+
+    for d in dias:
+        fech_v = sorted(x for x in set(v_h["d"]) if x < d and x < hoje)
+        fech_d = sorted(x for x in set(d_h["d"]) if x < d and x < hoje)
+        # Varejo
+        cs, rot = escolher(fech_v, d, cv, ok_v)
+        hc = None
+        if hist is not None:
+            g = hist[(hist["d"] < d) & ~hist["d"].isin(FORA_DO_PADRAO)]
+            g = g[pd.to_datetime(g["d"]).dt.dayofweek == pd.Timestamp(d).dayofweek]
+            g = g[g["d"].isin(sorted(set(g["d"]))[-4:])]
+            hc = tipo(g) if len(g) else None
+        if cs:
+            out["varejo"]["curvas"][d] = {k: media([cv(x)[k] for x in cs]) for k in ("shopping", "demais")}
+            out["varejo"]["base"][d] = rot
+        elif ok_v(hc):
+            out["varejo"]["curvas"][d] = hc
+            out["varejo"]["base"][d] = f"média das últimas {SEMANA[pd.Timestamp(d).dayofweek]}s (cupons por hora em Dados/)"
+        elif [x for x in fech_v if ok_v(cv(x))]:
+            xs = [x for x in fech_v if ok_v(cv(x))][-4:]
+            out["varejo"]["curvas"][d] = {k: media([cv(x)[k] for x in xs]) for k in ("shopping", "demais")}
+            out["varejo"]["base"][d] = f"média dos dias fechados ({', '.join(fmt(x) for x in xs)})"
+        else:
+            out["varejo"]["curvas"][d] = pad_v
+            out["varejo"]["base"][d] = "uniforme no horário das lojas"
+        refs = [cv(x) for x in fech_v[-6:]] + [hc, pad_v]
+        out["varejo"]["refs"][d] = [r for r in refs if ok_v(r)]
+        # VD
+        cs, rot = escolher(fech_d, d, cd, bool)
+        todos = [x for x in fech_d if cd(x)]
+        normais = [x for x in todos if x not in FORA_DO_PADRAO]
+        if cs:
+            out["vd"]["curvas"][d], out["vd"]["base"][d] = media([cd(x) for x in cs]), rot
+        elif normais or todos:
+            xs = (normais or todos)[-4:]
+            out["vd"]["curvas"][d] = media([cd(x) for x in xs])
+            out["vd"]["base"][d] = f"média dos dias fechados ({', '.join(fmt(x) for x in xs)})"
+        else:
+            out["vd"]["curvas"][d], out["vd"]["base"][d] = pad_d, "uniforme das 8h às 19h"
+        out["vd"]["refs"][d] = [r for r in [cd(x) for x in todos[-6:]] + [pad_d] if r]
+        # atingimento dos dias fechados do mês (só lojas/ERs com meta)
+        for c, ls in (("varejo", lv), ("vd", ld)):
+            m = sum(x["meta"] for x in ls if x["dia"] < d and x["dia"] < hoje and x["meta"] > 0)
+            r = sum(x["real"] for x in ls if x["dia"] < d and x["dia"] < hoje and x["meta"] > 0)
+            out[c]["prior"][d] = round(r / m, 4) if m else None
+    return out
+
+
+SEMANA = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+
+
+def main():
+    hoje_d = date.today()
+    centros = p.ler_centros()
+    clu = centros["CLUSTER"].astype(str).str.strip().str.upper()
+    shopping = set(clu[clu == "SHOPPING"].index)
+    ini = pd.Timestamp(hoje_d.replace(day=1))
+    fim = ini + pd.offsets.MonthEnd(0)
+    dias_mes = [d.strftime("%Y-%m-%d") for d in pd.date_range(ini, fim)]
+    hoje = hoje_d.strftime("%Y-%m-%d")
+    no_mes = lambda df: df[df["dia"].isin(dias_mes)]
+
+    # realizado
+    rv_arq = no_mes(pb.realizado_varejo())
+    rv_pan, ontem_painel = varejo_do_painel(ini, set(rv_arq["dia"]))
+    rv = pd.concat([rv_arq, rv_pan], ignore_index=True)
+    rd = no_mes(pb.realizado_vd())
+    rh = rd.drop(columns="id").rename(columns={"hub": "id"})
+
+    # metas e cadastro
+    mv = metas_varejo(ini, fim, centros)
+    mv_d = {(l, d.strftime("%Y-%m-%d")): v for l, d, v in zip(mv["loja"], mv["data"], mv["meta"])}
+    lojas_v = sorted(set(mv.loc[mv["meta"] > 0, "loja"]))
+    md, mh = pb.ler_metas("VD"), pb.ler_metas("HUB")
+    md_d = {(i, d): v for i, d, v in zip(md["id"], md["dia"], md["meta"]) if d in dias_mes}
+    mh_d = {(i, d): v for i, d, v in zip(mh["id"], mh["dia"], mh["meta"]) if d in dias_mes}
+    cad_v, cad_d, cad_h = cadastro("VAREJO"), cadastro("VD"), cadastro("HUB")
+    gv = grade(lojas_v, dias_mes, mv_d, cad_v, centros, hoje)
+    gd = grade(sorted(cad_d.index), dias_mes, md_d, cad_d, centros, hoje)
+    gh = grade(sorted(cad_h.index), dias_mes, mh_d, cad_h, centros, hoje)
+
+    lv, sv, av = pb.montar(gv, rv, centros, lambda i: {"shopping": i in shopping, "fecha": pb.FECHA_SHOPPING if i in shopping else pb.FECHA_DEMAIS,
+                                                        "cluster": str(centros["CLUSTER"].get(i, "Sem cluster")).strip()})
+    ld, sd, ad = pb.montar(gd, rd, centros, lambda i: {"fecha": pb.VD_FECHA})
+    lh, _, ah = pb.montar(gh, rh, centros, lambda i: {"fecha": pb.VD_FECHA})
+    # dia fechado pelo painel do mês (sem hora): conta como dia inteiro
+    for d in set(rv_pan["dia"]):
+        av[d] = av.get(d) if isinstance(av.get(d), str) else "23:59"
+    av = {d: h for d, h in av.items() if isinstance(h, str)}
+    for ls in (lv, ld, lh):
+        for x in ls:
+            if not any(x["h"]):
+                x["h"] = []
+    for x in lh:
+        x["temMeta"] = x["meta"] > 0
+
+    com_dado = sorted(set(av) | set(ad))
+    ultimo = max([hoje] + [d for d in com_dado if d <= dias_mes[-1]])
+    dias = [d for d in dias_mes if d <= ultimo]
+    pj = projecao(dias, rv, rd, lv, ld, shopping, hist_dados(ini), max(com_dado) if com_dado else hoje)
+    saida = {"geradoEm": datetime.now().isoformat(timespec="minutes"), "mes": f"{ini:%Y-%m}", "dias": dias, "diasMes": len(dias_mes),
+             "painelAte": ontem_painel,
+             "varejo": {"ate": av, "lojas": lv, "semMeta": sv, **pj["varejo"]},
+             "vd": {"ate": ad, "lojas": ld, "semMeta": sd, "curva": uniforme(pb.VD_ABRE, pb.VD_FECHA), "abre": pb.VD_ABRE, "fecha": pb.VD_FECHA,
+                    "det": pb.detalhe_vd(rd), **pj["vd"]},
+             "hub": {"ate": ah, "lojas": lh, "semMeta": [], "curva": uniforme(pb.VD_ABRE, pb.VD_FECHA)}, "avisos": pb.AVISOS}
+    ARQ_SAIDA.write_text(json.dumps(saida, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+    for canal, ls, ate in (("Varejo", lv, av), ("VD", ld, ad)):
+        mm = sum(x["meta"] for x in ls); rm = sum(x["real"] for x in ls if x["dia"] <= ultimo)
+        print(f"  {canal} mês {ini:%m/%Y}: meta R$ {mm:,.0f} | realizado até {fmt(ultimo)} R$ {rm:,.0f} ({rm / mm if mm else 0:.1%})")
+    for canal, ls, sm, ate in (("Varejo", lv, sv, av), ("VD", ld, sd, ad)):
+        d = ultimo
+        m = sum(x["meta"] for x in ls if x["dia"] == d); r = sum(x["real"] for x in ls if x["dia"] == d)
+        s = sum(x["real"] for x in sm if x["dia"] == d)
+        print(f"{canal} {d}: meta R$ {m:,.0f} | realizado R$ {r:,.0f} ({r / m if m else 0:.1%}) até {ate.get(d, '—')}"
+              + (f" | sem meta: R$ {s:,.0f} ({', '.join(x['id'] for x in sm if x['dia'] == d)})" if s else ""))
+    print(f"Curva {ultimo}: Varejo pela {pj['varejo']['base'][ultimo]}; VD pela {pj['vd']['base'][ultimo]}; "
+          f"atingimento dos dias fechados do mês: Varejo {pj['varejo']['prior'][ultimo]}, VD {pj['vd']['prior'][ultimo]}")
+    print(f"OK -> {ARQ_SAIDA.relative_to(p.BASE)} ({ARQ_SAIDA.stat().st_size / 1e6:.1f} MB)")
+
+
+if __name__ == "__main__":
+    main()
