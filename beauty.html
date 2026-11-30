@@ -6,7 +6,7 @@
 <title>Pulsar · Acompanhamento Diário</title>
 <script>(function(){var t=null;try{t=localStorage.getItem('bw-tema')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,600;0,700;0,800;0,900;1,800;1,900&family=Manrope:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js" integrity="sha384-hJnF5AwidE18GSWTAGHv3ByzzvfNZ1Tcx5y1UUV3WkauuMCEzBJBMSwSt/PUPXnM" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
 /* Mesmo sistema visual do painel do mês (index.html) */
@@ -143,27 +143,14 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--muted)}
 .bwbtn:hover{filter:brightness(1.06)}
 </style>
 <style>
-/* Beauty Week: identidade da campanha (grafite, vermelho, Poppins pesada, faixas "A maior promo do ano") */
-:root[data-bw][data-theme="dark"]{
-  --background:#1c1d1d; --foreground:#fff; --card:#262828; --muted:#333535; --muted-fg:#b9bcbb;
-  --primary:#d4121a; --primary-fg:#fff; --accent:#d4121a; --chart-3:#e8262d; --border:rgb(255 255 255 / .1);
-  --success-ink:oklch(0.78 0.18 152); --warning:oklch(0.82 0.16 85); --warning-ink:oklch(0.85 0.15 85); --destructive:#ff4d4f;
-  --gradient-primary:linear-gradient(160deg,#141515 0%,#2b2e2d 100%);
-  --shadow-card:0 1px 2px rgb(0 0 0 / .35),0 10px 28px -14px rgb(0 0 0 / .7);
-  --font-display:"Poppins",ui-sans-serif,system-ui,sans-serif; --bw-grad:linear-gradient(90deg,#ff1f8f 0%,#7b5cff 50%,#14d6a0 100%);
-  color-scheme:dark}
-:root[data-bw][data-theme="light"]{
-  --background:#f3f3f2; --foreground:#1a1b1b; --card:#fff; --muted:#eeeeec; --muted-fg:#5c605f;
-  --primary:#d4121a; --primary-fg:#fff; --accent:#d4121a; --chart-3:#d4121a; --border:rgb(0 0 0 / .1);
-  --success-ink:oklch(0.52 0.15 152); --warning:oklch(0.80 0.16 80); --warning-ink:oklch(0.55 0.14 60); --destructive:#d4121a;
-  --gradient-primary:linear-gradient(160deg,#141515 0%,#2b2e2d 100%);
-  --shadow-card:0 1px 2px rgb(0 0 0 / .05),0 8px 24px -12px rgb(0 0 0 / .15);
-  --font-display:"Poppins",ui-sans-serif,system-ui,sans-serif; --bw-grad:linear-gradient(90deg,#ff1f8f 0%,#7b5cff 50%,#14d6a0 100%);
-  --bg-page:linear-gradient(180deg,#f3f3f2,#ececea); color-scheme:light}
-:root[data-bw][data-theme="dark"]{--bg-page:radial-gradient(1200px 600px at 85% -10%,#3a3d3c 0%,transparent 60%),linear-gradient(180deg,#1c1d1d,#161717)}
+/* Identidade do PULSAR COMERCIAL (mesmas cores do painel do mês), com o layout do acompanhamento */
+:root[data-bw]{--bw-grad:linear-gradient(90deg,oklch(0.76 0.19 152) 0%,oklch(0.72 0.17 210) 100%);
+  --bg-page:radial-gradient(1000px 500px at 90% -10%,oklch(0.76 0.19 152 / .07) 0%,transparent 60%)}
 body{background:var(--bg-page) fixed;background-color:var(--background)}
 .tema{cursor:pointer;font:inherit;font-weight:600}
-.hero{background:var(--gradient-primary);margin-bottom:24px;border-bottom:4px solid var(--primary)}
+.hero .blob1{position:absolute;right:-80px;top:-80px;width:256px;height:256px;border-radius:50%;background:oklch(0.76 0.19 152 / .2);filter:blur(64px);pointer-events:none}
+.hero .blob2{position:absolute;left:25%;bottom:-96px;width:224px;height:224px;border-radius:50%;background:oklch(0.76 0.19 152 / .1);filter:blur(64px);pointer-events:none}
+.hero{position:relative;overflow:hidden;background:var(--gradient-primary);margin-bottom:24px;border-bottom:4px solid var(--tom)}
 .hero .in{padding-block:34px 30px;min-height:190px}
 .fita{position:absolute;left:-10%;right:-10%;height:34px;background:var(--primary);color:var(--primary-fg);font:800 13px/34px var(--font-display);letter-spacing:.32em;text-transform:uppercase;white-space:nowrap;overflow:hidden;box-shadow:0 6px 18px rgb(0 0 0 / .45)}
 .fita.f1{top:22px;transform:rotate(9deg);transform-origin:70% 50%}
@@ -177,7 +164,7 @@ body{background:var(--bg-page) fixed;background-color:var(--background)}
 .bwsub{margin-top:14px;display:table;background:var(--primary);color:var(--primary-fg);font:800 13px var(--font-display);letter-spacing:.06em;text-transform:uppercase;padding:4px 10px}
 .hero .chips{position:relative;z-index:1}
 .glass{background:rgb(20 20 20 / .7);backdrop-filter:blur(6px);border:1px solid rgb(255 255 255 / .12)}
-.glass svg{color:#fff}
+.glass svg{color:var(--primary)}
 .card-hd h2{font-family:var(--font-display);font-weight:800;text-transform:uppercase;letter-spacing:.01em}
 .card-hd h2::before{content:"";display:inline-block;width:6px;height:.9em;background:var(--primary);margin-right:10px;vertical-align:-1px}
 .kpi .val{font-family:var(--font-display)}
@@ -185,8 +172,8 @@ body{background:var(--bg-page) fixed;background-color:var(--background)}
 .kpi.hero2 .prog{background:rgb(0 0 0 / .25)} .kpi.hero2 .prog i{background:#fff!important} .kpi.hero2 .prog b{background:#111}
 .kpi.hero2 .lbl,.kpi.hero2 .kl{color:rgb(255 255 255 / .85)}
 /* destaque segue o atingimento do filtro: vermelho < 85%, amarelo 85% a 99,99%, verde >= 100% */
-:root[data-bw][data-tom="warn"]{--primary:#f2b705;--primary-fg:#1a1b1b;--accent:#f2b705;--chart-3:#e0a800}
-:root[data-bw][data-tom="ok"]{--primary:#16a34a;--primary-fg:#fff;--accent:#16a34a;--chart-3:#16a34a}
+/* cor do atingimento (vermelho < 85%, amarelo 85% a 99,99%, verde >= 100%) só nos indicadores; botões e menus ficam no verde do Pulsar */
+:root[data-bw]{--tom:var(--primary)} :root[data-bw][data-tom="bad"]{--tom:var(--destructive)} :root[data-bw][data-tom="warn"]{--tom:var(--warning)}
 :root[data-bw][data-tom="warn"] .kpi.hero2,:root[data-bw][data-tom="warn"] .kpi.hero2 .val{color:#1a1b1b}
 :root[data-bw][data-tom="warn"] .kpi.hero2 .lbl,:root[data-bw][data-tom="warn"] .kpi.hero2 .kl,:root[data-bw][data-tom="warn"] .kpi.hero2 .kl b{color:rgb(26 27 27 / .85)}
 :root[data-bw][data-tom="warn"] .kpi.hero2 .prog i{background:#1a1b1b!important}
@@ -254,10 +241,10 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 .gauge{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px 20px 16px;position:relative}
 .gauge svg{width:100%;max-width:300px;height:auto;display:block}
 .gauge .gtrk{fill:none;stroke:var(--muted);stroke-width:22;stroke-linecap:round}
-.gauge .gval{fill:none;stroke:var(--primary);stroke-width:22;stroke-linecap:round;transition:stroke-dasharray .4s}
+.gauge .gval{fill:none;stroke:var(--tom);stroke-width:22;stroke-linecap:round;transition:stroke-dasharray .4s}
 .gauge .gmk{stroke:var(--foreground);stroke-width:3;stroke-linecap:round}
 .gauge .gtx{margin-top:-58px;text-align:center}
-.gauge .gpc{font:800 clamp(30px,3.4vw,42px)/1 var(--font-display);color:var(--primary);font-variant-numeric:tabular-nums}
+.gauge .gpc{font:800 clamp(30px,3.4vw,42px)/1 var(--font-display);color:var(--tom);font-variant-numeric:tabular-nums}
 .gauge .glb{font-size:12px;font-weight:700;color:var(--muted-fg);text-transform:uppercase;letter-spacing:.04em;margin-top:4px}
 .gauge .gde{margin-top:14px;font-size:13px;color:var(--muted-fg);font-weight:600}
 .gauge .gde b{color:var(--foreground)}
@@ -272,10 +259,10 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 .glass.atual svg{color:var(--primary-fg)!important;width:20px;height:20px}
 .glass.atual b{font-family:var(--font-display);font-weight:800;font-size:19px;margin-left:2px}
 @media (max-width:700px){.glass.atual{font-size:15px;padding:9px 14px} .glass.atual b{font-size:17px}}
-.chart .bx-r{fill:var(--primary)} .chart .bx-r.now{opacity:.75}
+.chart .bx-r{fill:var(--tom)} .chart .bx-r.now{opacity:.75}
 .chart .bx-e{fill:var(--muted-fg);opacity:.32}
 .chart .pcl{fill:var(--foreground);font:800 11px var(--font-sans)}
-.legend .l-br{height:10px;width:12px;border-radius:3px;background:var(--primary)} .legend .l-be{height:10px;width:12px;border-radius:3px;background:var(--muted-fg);opacity:.45}
+.legend .l-br{height:10px;width:12px;border-radius:3px;background:var(--tom)} .legend .l-be{height:10px;width:12px;border-radius:3px;background:var(--muted-fg);opacity:.45}
 .pb{display:flex;flex-direction:column;gap:12px;margin:16px 0 4px}
 .pb-r{display:grid;grid-template-columns:minmax(120px,200px) 1fr 70px;gap:14px;align-items:center}
 .pb-n{font-weight:700;font-size:13px;line-height:1.25} .pb-n small{display:block;color:var(--muted-fg);font-weight:500;font-size:11px}
@@ -334,6 +321,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 </head>
 <body>
 <header class="hero">
+  <div class="blob1"></div><div class="blob2"></div>
   <div class="wrap"><div class="in">
     <div><h1 class="bwlogo" aria-label="Acompanhamento Diário"><span class="b1">Acompanhamento</span><span class="b2">DIÁRIO</span><span class="b3"></span></h1>
       <p class="bwsub">Varejo · VD · Total canais</p></div>
