@@ -1,10 +1,10 @@
 """
-Atualização automática da Beauty Week.
+Atualização automática do Acompanhamento Diário (beauty.html), antes da Beauty Week.
 
 Fica vigiando as pastas de realizado (Varejo e VD). Quando um arquivo novo é salvo:
   1. espera o arquivo terminar de gravar;
-  2. roda o processar_beauty.py;
-  3. grava o data/beauty.json nas branches main e develop (sem trocar de branch nem mexer em outros arquivos);
+  2. roda o processar_dia.py;
+  3. grava o data/dia.json nas branches main e develop (sem trocar de branch nem mexer em outros arquivos);
   4. envia as duas para o GitHub (o site publica em 1 a 2 minutos).
 
 Uso:
@@ -26,9 +26,12 @@ PASTAS = [BASE / "Acompanhamento Beauty Week" / "REALIZADOS" / "VAREJO",
           BASE / "Acompanhamento Beauty Week" / "REALIZADOS" / "VD",
           BASE / "Acompanhamento Beauty Week" / "REALIZADOS" / "VD CNPJ"]
 METAS = BASE / "Acompanhamento Beauty Week" / "METAS" / "METAS DIA.xlsx"
+# também refaz quando mudam as metas mensais do Varejo ou o fechamento do painel do mês
+OUTROS = [BASE / "Metas", BASE / "data"]
 ESTADO = BASE / ".cache" / "beauty_auto_estado.json"   # arquivos da última publicação (modo --uma-vez)
 LOG = BASE / "Acompanhamento Beauty Week" / "atualizacao_automatica.log"
-DADOS = "data/beauty.json"
+DADOS = "data/dia.json"
+SCRIPT = "processar_dia.py"
 INTERVALO = 30      # segundos entre as checagens
 ESTAVEL = 20        # segundos sem mudar de tamanho para considerar o arquivo pronto
 BRANCHES = ["main", "develop"]
@@ -56,7 +59,9 @@ def assinatura():
 
 def assinatura_com_metas():
     m = ((str(METAS), METAS.stat().st_size, METAS.stat().st_mtime),) if METAS.exists() else ()
-    return assinatura() + m
+    o = tuple((str(a), a.stat().st_size, a.stat().st_mtime) for a in sorted(OUTROS[0].glob("*.xlsx")) + sorted(OUTROS[1].glob("pulsar_*.json"))
+              if not a.name.startswith("~$"))
+    return assinatura() + m + o
 
 
 def pronto(sig, ler=assinatura):
@@ -74,9 +79,9 @@ def pronto(sig, ler=assinatura):
 
 
 def publicar(resumo):
-    """Grava data/beauty.json como commit em main e develop sem trocar de branch."""
+    """Grava o DADOS como commit em main e develop sem trocar de branch."""
     blob = git("hash-object", "-w", DADOS)
-    msg = f"Beauty Week: atualização automática ({resumo})\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    msg = f"Acompanhamento Diário: atualização automática ({resumo})\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     atual = git("branch", "--show-current")
     mudou = False
     for b in BRANCHES:
@@ -105,9 +110,9 @@ def publicar(resumo):
 
 def atualizar():
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-    r = subprocess.run([sys.executable, "processar_beauty.py"], cwd=BASE, capture_output=True, text=True, encoding="utf-8", env=env)
+    r = subprocess.run([sys.executable, SCRIPT], cwd=BASE, capture_output=True, text=True, encoding="utf-8", env=env)
     if r.returncode:
-        raise RuntimeError("processar_beauty.py falhou:\n" + (r.stderr or r.stdout)[-1500:])
+        raise RuntimeError(f"{SCRIPT} falhou:\n" + (r.stderr or r.stdout)[-1500:])
     linhas = [l for l in r.stdout.splitlines() if l.startswith(("Varejo 20", "VD 20"))]
     for l in linhas:
         log("  " + l)
