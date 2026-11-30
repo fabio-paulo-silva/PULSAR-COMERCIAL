@@ -263,6 +263,9 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 .chart .bx-r{fill:var(--tom)} .chart .bx-r.now{opacity:.75}
 .chart .bx-e{fill:var(--muted-fg);opacity:.32}
 .chart .pcl{fill:var(--foreground);font:800 11px var(--font-sans)}
+.chart .vlb{fill:var(--foreground);font:700 10px var(--font-sans);font-variant-numeric:tabular-nums}
+.pb-v{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding:0 8px;font-size:11px;font-weight:800;white-space:nowrap;color:#fff;text-shadow:0 1px 2px rgb(0 0 0 / .45)}
+.pb-v.fora{color:var(--foreground);text-shadow:none} .pb-b.warn~.pb-v:not(.fora){color:oklch(0.22 0.05 70);text-shadow:none}
 .legend .l-br{height:10px;width:12px;border-radius:3px;background:var(--tom)} .legend .l-be{height:10px;width:12px;border-radius:3px;background:var(--muted-fg);opacity:.45}
 .pb{display:flex;flex-direction:column;gap:12px;margin:16px 0 4px}
 .pb-r{display:grid;grid-template-columns:minmax(120px,200px) 1fr 70px;gap:14px;align-items:center}
@@ -514,7 +517,9 @@ function kpis(a,ls){
 // colunas agrupadas: esperado/meta (cinza) e realizado (cor de destaque); realizado só até o último dado (ateI)
 function barras(lbl,real,esp,maxRef,meta,ateI,nowI,un){
  const N=lbl.length,W=760,Ht=270,L=62,R=14,T=24,Bt=30,iw=W-L-R,ih=Ht-T-Bt,cw=iw/N,bw=cw*.34,pulo=N>20?2:1;
- const MAX=Math.max(maxRef,1)*1.1,x=i=>L+cw*(i+.5),y=v=>T+(1-v/MAX)*ih;
+ const MAX=Math.max(maxRef,1)*1.3,x=i=>L+cw*(i+.5),y=v=>T+(1-v/MAX)*ih;
+ // rótulo curto do valor (vertical, em cima da barra do realizado)
+ const rot=v=>v>=1e6?fx(v/1e6,v>=1e7?1:2)+' mi':v>=1e3?fx(v/1e3,v>=1e5?0:1)+' mil':fx(v,0);
  let g='';for(let k=0;k<=4;k++){const v=MAX/1.1*k/4;g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-8}" y="${y(v)+4}" text-anchor="end">${kbrl(v)}</text>`}
  if(meta!=null&&meta>0)g+=`<line class="mt" x1="${L}" x2="${W-R}" y1="${y(meta)}" y2="${y(meta)}"/><text class="mtl" x="${W-R}" y="${y(meta)-6}" text-anchor="end">meta ${kbrl(meta)}</text>`;
  for(let i=0;i<N;i++){
@@ -522,7 +527,8 @@ function barras(lbl,real,esp,maxRef,meta,ateI,nowI,un){
   if(esp[i]>0)g+=`<rect class="bx-e" x="${x(i)-bw-1}" y="${y(esp[i])}" width="${bw}" height="${T+ih-y(esp[i])}" rx="3"><title>${lbl[i]} · ${un} ${kbrl(esp[i])}</title></rect>`;
   if(i<=ateI&&real[i]>0){const pc=esp[i]>0?real[i]/esp[i]:null;
    g+=`<rect class="bx-r ${i===nowI?'now':''}" x="${x(i)+1}" y="${y(real[i])}" width="${bw}" height="${T+ih-y(real[i])}" rx="3"><title>${lbl[i]} · realizado ${kbrl(real[i])}${pc!=null?` · ${pct(pc)} do ${un}`:''}</title></rect>`;
-   if(i===ateI&&pc!=null)g+=`<text class="pcl" x="${x(i)+1+bw/2}" y="${y(real[i])-6}" text-anchor="middle">${pct(pc)}</text>`}
+   const xr=x(i)+1+bw/2,yr=y(real[i])-5;
+   g+=`<text class="vlb" x="${xr}" y="${yr}" transform="rotate(-90 ${xr} ${yr})" dy=".32em">${rot(real[i])}${i===ateI&&pc!=null?` · ${pct(pc)}`:''}</text>`}
  }
  return `<svg viewBox="0 0 ${W} ${Ht}" style="min-width:560px" role="img">${g}</svg>`;
 }
@@ -575,7 +581,7 @@ function graficoPracas(ls){
  const MAX=Math.max(1.1,...rows.map(r=>r.at))*1.04,w=v=>(Math.min(v,MAX)/MAX*100).toFixed(2)+'%';
  $('chartPraca').innerHTML=rows.map(r=>`<div class="pb-r"><div class="pb-n">${esc(r.nome)}<small>${kbrl(r.real)} de ${kbrl(r.meta)}</small></div>
   <div class="pb-t" title="${esc(r.nome)} · ${pct(r.at,1)} da meta · GAP ${r.real>=r.meta?'+':'−'}${kbrl(Math.abs(r.real-r.meta))}">
-   <div class="pb-b ${tomAt(r.at)}" style="width:${w(r.at)}"></div><div class="pb-m" style="left:${w(1)}"></div></div>
+   <div class="pb-b ${tomAt(r.at)}" style="width:${w(r.at)}"></div><div class="pb-m" style="left:${w(1)}"></div>${r.at/MAX>.3?`<span class="pb-v" style="right:calc(100% - ${w(r.at)})">${kbrl(r.real)}</span>`:`<span class="pb-v fora" style="left:${w(r.at)}">${kbrl(r.real)}</span>`}</div>
   <div class="pb-p c-${tomAt(r.at)}">${pct(r.at,1)}</div></div>`).join('');
 }
 
