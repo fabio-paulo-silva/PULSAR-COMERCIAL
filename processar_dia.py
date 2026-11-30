@@ -286,6 +286,16 @@ def main():
                                                         "cluster": str(centros["CLUSTER"].get(i, "Sem cluster")).strip()})
     ld, sd, ad = pb.montar(gd, rd, centros, lambda i: {"fecha": pb.VD_FECHA})
     lh, _, ah = pb.montar(gh, rh, centros, lambda i: {"fecha": pb.VD_FECHA})
+    # gerente de canal (GCVO/GPVO) pelo dCentros; PDV fora do cadastro (algumas ERs) pelo GVO dele
+    txt = lambda v: str(v).strip() if pd.notna(v) and str(v).strip() else None
+    gcv_id = {i: txt(v) for i, v in centros["GCVO/GPVO"].items()}
+    gcv_gvo = {}
+    for g, v in zip(centros["GVO"], centros["GCVO/GPVO"]):
+        if txt(g) and txt(v):
+            gcv_gvo.setdefault(txt(g).upper(), txt(v))
+    for ls in (lv, ld, lh):
+        for x in ls:
+            x["gcv"] = gcv_id.get(x["id"]) or gcv_gvo.get(str(x["gvo"]).strip().upper()) or "Sem cadastro"
     # dia fechado pelo painel do mês (sem hora): conta como dia inteiro
     for d in set(rv_pan["dia"]):
         av[d] = av.get(d) if isinstance(av.get(d), str) else "23:59"
