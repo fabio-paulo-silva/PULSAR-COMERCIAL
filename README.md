@@ -162,7 +162,7 @@ Primeiro a tabela dos consultores de loja e a dos digitais, com receita/dia, bol
 ## Acompanhamento Diário (beauty.html)
 - Desde 30/11/2026 o link da Beauty Week mostra o acompanhamento diário de Varejo, VD e Total canais, com a mesma tela (velocímetro, big numbers, gráficos, praças, tabelas, ranking e comunicação) e o seletor **Visão: Dia | Mês**.
 - Processamento: `processar_dia.py` grava `data/dia.json` com o mês atual (regras no topo do arquivo). A tarefa agendada (`beauty_auto.py --uma-vez`) roda esse script e publica o `data/dia.json`.
-- Metas: Varejo = meta diarizada do painel do mês (Metas_Canal_Loja + meta mensal "METAS <MÊS> VAREJO"); VD e HUB = `Acompanhamento Beauty Week/METAS/METAS DIA.xlsx`, abas VD e HUB, uma linha por PDV e dia. Sem linha no dia, a ER aparece sem meta e fica fora do % e do GAP.
+- Metas: Varejo = meta diarizada do painel do mês (Metas_Canal_Loja + meta mensal "METAS <MÊS> VAREJO"); VD = meta mensal da aba VD do mesmo arquivo, distribuída pelo formato de `Metas/Diarização_VD.xlsx` (mesmo layout da Metas_Canal_Loja); dia do VD sem arquivo de pedidos fica sem meta. Por cima, valem as linhas de `Acompanhamento Beauty Week/METAS/METAS DIA.xlsx`, abas VD e HUB (uma linha por PDV e dia). ER ou HUB sem meta aparece com o realizado e fica fora do % e do GAP.
 - Realizado: arquivos de `Acompanhamento Beauty Week/REALIZADOS` (extração automática); dias do Varejo sem arquivo usam o fechamento do painel do mês (`data/pulsar_AAAA-MM.json`).
 - Visão mês: meta do mês inteiro, realizado do dia 1 até o dia escolhido; projeção do mês = dias anteriores + projeção do dia + meta dos dias que faltam × atingimento do mês até a véspera.
 
