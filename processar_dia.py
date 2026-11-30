@@ -32,6 +32,27 @@ from processar_hoje import receita_por_hora
 
 ARQ_SAIDA = p.BASE / "data" / "dia.json"
 FORA_DO_PADRAO = {"2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29"}   # Beauty Week
+# Meta total de um canal num dia específico, só para este acompanhamento (as bases de metas não mudam).
+# Cada PDV recebe a meta do canal na proporção da sua meta do dia (peso do PDV).
+AJUSTES = {
+    "2026-11-30": {"varejo": 729_000, "vd": 3_900_000},
+}
+
+
+def ajustar(metas, canal):
+    """Reescala a meta do dia de cada PDV para o total do canal em AJUSTES (metas = {(pdv, dia): meta})."""
+    for dia, tot in AJUSTES.items():
+        alvo = tot.get(canal)
+        if alvo is None:
+            continue
+        atual = sum(v for (i, d), v in metas.items() if d == dia and v > 0)
+        if not atual:
+            print(f"  AJUSTE {canal} {dia}: sem meta de PDV para distribuir R$ {alvo:,.0f}")
+            continue
+        f = alvo / atual
+        for k in [k for k, v in metas.items() if k[1] == dia and v > 0]:
+            metas[k] = metas[k] * f
+        print(f"  AJUSTE {canal} {dia}: meta R$ {atual:,.0f} -> R$ {alvo:,.0f}, pelo peso de cada PDV")
 TIPO = ["dias úteis"] * 5 + ["sábados", "domingos"]
 tipo_dia = lambda x: TIPO[pd.Timestamp(x).dayofweek]
 media = lambda cs: [round(sum(c[i] for c in cs) / len(cs), 5) for i in range(24)] if cs else None
@@ -254,6 +275,8 @@ def main():
         md_d = {k: v for k, v in md_d.items() if k[1] not in sem_vd}
         print(f"  VD sem pedidos de {len(sem_vd)} dia(s) passados do mês ({fmt(min(sem_vd))} a {fmt(max(sem_vd))}): meta desses dias fora do acompanhamento")
     mh_d = {(i, d): v for i, d, v in zip(mh["id"], mh["dia"], mh["meta"]) if d in dias_mes}
+    for canal, metas in (("varejo", mv_d), ("vd", md_d)):
+        ajustar(metas, canal)
     cad_v, cad_d, cad_h = cadastro("VAREJO"), cadastro("VD"), cadastro("HUB")
     gv = grade(lojas_v, dias_mes, mv_d, cad_v, centros, hoje)
     gd = grade(sorted(set(cad_d.index) | {i for (i, _), v in md_d.items() if v > 0}), dias_mes, md_d, cad_d, centros, hoje)
