@@ -55,6 +55,46 @@ def metas_varejo(ini, fim, centros):
     return p.sem_domingo(m, centros)
 
 
+ARQ_DIARIZACAO_VD = p.BASE / "Metas" / "Diarização_VD.xlsx"
+
+
+def metas_vd(ini, fim):
+    """Meta diária do VD com a mesma mecânica do Varejo: meta mensal de cada ER (aba VD do "METAS <MÊS> VAREJO - VD")
+    distribuída pelo formato da Diarização_VD.xlsx (mesmo layout da Metas_Canal_Loja). Sem meta mensal: vale a diarização."""
+    if not ARQ_DIARIZACAO_VD.exists():
+        return {}
+    orig = p.ARQ_METAS
+    try:
+        p.ARQ_METAS = ARQ_DIARIZACAO_VD
+        m = p.ler_metas(ini.year)
+    finally:
+        p.ARQ_METAS = orig
+    m = m[(m["data"] >= ini) & (m["data"] <= fim)]
+    arqs = [a for a in p.PASTA_METAS.glob("*.xlsx") if not a.name.startswith("~$")
+            and p.MESES_PT[ini.month - 1] in a.name.upper() and "VD" in a.name.upper()]
+    mensal = None
+    for arq in sorted(arqs, key=lambda a: a.stat().st_mtime, reverse=True):
+        try:
+            v = p.ler_excel(arq, sheet_name="VD")
+        except Exception:
+            continue
+        cols = {p.normalizar(c): c for c in v.columns}
+        c_meta = next((c for k, c in cols.items() if "META" in k), None)
+        c_pdv = cols.get("PDV")
+        if c_meta is None or c_pdv is None:
+            continue
+        v = v[pd.to_numeric(v[c_pdv], errors="coerce").notna()].copy()
+        v["loja"] = v[c_pdv].map(p.cod_loja)
+        mensal = v.groupby("loja")[c_meta].sum()
+        info = v.groupby("loja").agg(nome=(cols.get("ER", c_pdv), "first"), praca=(cols.get("PRACA", c_pdv), "first"))
+        m = p.diarizar(m, mensal, info)
+        print(f"  Metas VD: {arq.name}, aba VD (R$ {mensal.sum():,.0f}), diarizadas pelo formato de {ARQ_DIARIZACAO_VD.name}")
+        break
+    if mensal is None:
+        print(f"  Metas VD: {ARQ_DIARIZACAO_VD.name} (R$ {m['meta'].sum():,.0f}), sem meta mensal do VD para o mês")
+    return {(l, d.strftime("%Y-%m-%d")): float(v) for l, d, v in zip(m["loja"], m["data"], m["meta"])}
+
+
 def cadastro(aba):
     """Última linha de cada PDV da aba da METAS DIA (nome, praça, GVO), mesmo sem meta."""
     n = len(pb.AVISOS)
@@ -205,11 +245,18 @@ def main():
     mv_d = {(l, d.strftime("%Y-%m-%d")): v for l, d, v in zip(mv["loja"], mv["data"], mv["meta"])}
     lojas_v = sorted(set(mv.loc[mv["meta"] > 0, "loja"]))
     md, mh = pb.ler_metas("VD"), pb.ler_metas("HUB")
-    md_d = {(i, d): v for i, d, v in zip(md["id"], md["dia"], md["meta"]) if d in dias_mes}
+    md_d = metas_vd(ini, fim)
+    # linha da METAS DIA (aba VD) para a ER no dia vale por cima da diarização
+    md_d.update({(i, d): v for i, d, v in zip(md["id"], md["dia"], md["meta"]) if d in dias_mes})
+    # dia passado sem nenhum arquivo de pedidos do VD (antes de a extração começar): sem meta, para não contar como venda zero
+    sem_vd = {d for d in dias_mes if d < hoje and d not in set(rd["dia"].dropna())}
+    if sem_vd:
+        md_d = {k: v for k, v in md_d.items() if k[1] not in sem_vd}
+        print(f"  VD sem pedidos de {len(sem_vd)} dia(s) passados do mês ({fmt(min(sem_vd))} a {fmt(max(sem_vd))}): meta desses dias fora do acompanhamento")
     mh_d = {(i, d): v for i, d, v in zip(mh["id"], mh["dia"], mh["meta"]) if d in dias_mes}
     cad_v, cad_d, cad_h = cadastro("VAREJO"), cadastro("VD"), cadastro("HUB")
     gv = grade(lojas_v, dias_mes, mv_d, cad_v, centros, hoje)
-    gd = grade(sorted(cad_d.index), dias_mes, md_d, cad_d, centros, hoje)
+    gd = grade(sorted(set(cad_d.index) | {i for (i, _), v in md_d.items() if v > 0}), dias_mes, md_d, cad_d, centros, hoje)
     gh = grade(sorted(cad_h.index), dias_mes, mh_d, cad_h, centros, hoje)
 
     lv, sv, av = pb.montar(gv, rv, centros, lambda i: {"shopping": i in shopping, "fecha": pb.FECHA_SHOPPING if i in shopping else pb.FECHA_DEMAIS,
