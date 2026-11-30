@@ -725,6 +725,10 @@ function registrarAcesso(){
  PulsarUso.registrar({pagina:'beauty',aba:`Acompanhamento Diário · ${S.visao==='mes'?'Mês':'Dia'} · ${ABAS_BW[S.canal]||S.canal}`+(DESAFIO?' · desafio':'')+(S.dia&&S.dia!==ult?` · dia ${S.dia.slice(8)}/${S.dia.slice(5,7)}`:''),
   regional:S.reg,praca:S.praca,gvo:S.gvo,loja_id:S.loja});
 }
+// Horários da tarefa agendada que atualiza e publica: de 30 em 30 min das 09:00 às 23:30 e a última às 00:00
+const AGENDA=[...Array(30).keys()].map(i=>9*60+i*30).concat([24*60]);
+function proximaAtualizacao(){const n=new Date(),m=n.getHours()*60+n.getMinutes(),x=AGENDA.find(t=>t>m);const t=x==null?AGENDA[0]:x;
+ return `${String(Math.floor(t/60)%24).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`+(x==null?' (amanhã)':'')}
 function render(){
  registrarAcesso();
  document.querySelectorAll('[data-visao]').forEach(b=>b.classList.toggle('on',b.dataset.visao===S.visao));$('lDia').textContent=S.visao==='mes'?'Mês até o dia':'Dia';
@@ -743,7 +747,7 @@ function render(){
  const sem=canaisAtivos().flatMap(c=>B[c].semMeta.filter(x=>naVisao(x.dia)).map(x=>({...x,c})));
  // hora em que os dados subiram para o site (data do arquivo publicado); sem ela, a hora do processamento
  const pub=B._pub||new Date(B.geradoEm),d2=n=>String(n).padStart(2,'0');
- $('hData').innerHTML=`Atualizado em: <b>${d2(pub.getDate())}/${d2(pub.getMonth()+1)} às ${d2(pub.getHours())}:${d2(pub.getMinutes())}</b>`;
+ $('hData').innerHTML=`Atualizado em: <b>${d2(pub.getDate())}/${d2(pub.getMonth()+1)} às ${d2(pub.getHours())}:${d2(pub.getMinutes())}</b> · Próxima: <b>${proximaAtualizacao()}</b>`;
  $('regras').innerHTML=`Varejo: meta do dia = meta do mês do painel, diarizada (Rua e Galeria sem meta aos domingos); realizado = cupons efetivados, receita líquida (−) trocas; dia sem arquivo de cupons usa o fechamento do painel do mês. VD: meta pela planilha METAS DIA (aba VD); ER sem meta no dia aparece com o realizado e fica fora do % e do GAP; pedidos com NF emitida no dia, sem os cancelados pelo usuário, loja pela estrutura pai. HUBs: mesma base do VD pelo canal de distribuição (fora do Total canais e do Ranking). GAP = realizado − meta (do dia ou do mês). Projeção do dia: no começo do dia pesa o atingimento dos dias já fechados do mês; conforme o dia anda, pesa o ritmo do próprio dia, pela curva de venda por hora das últimas semanas (mesmo dia da semana). Projeção do mês: realizado dos dias anteriores + projeção do dia + meta dos dias que faltam × atingimento do mês até a véspera. Visão mês: meta do mês inteiro; realizado do dia 1 até o dia escolhido.`+
   (sem.length?` Fora das tabelas (venda sem meta): ${kbrl(sum(sem.map(x=>x.real)))} em ${sem.length} loja(s)/ER(s): ${sem.map(x=>esc(x.id)+(canaisAtivos().length>1?` (${x.c==='vd'?'VD':'Varejo'})`:'')).join(', ')}.`:'')+
   ((B.avisos||[]).filter(a=>a.dia===S.dia).length?` <b class="c-warn">Metas repetidas na planilha (vale a primeira linha):</b> ${(B.avisos||[]).filter(a=>a.dia===S.dia).map(a=>`aba ${esc(a.aba)}, PDV ${esc(a.id)}: usei a linha ${a.usada} (${brl(a.meta)}) e ignorei ${a.ignoradas.map(x=>`a linha ${x.linha} ${esc(x.nome)} (${brl(x.meta)})`).join(', ')}`).join('; ')}.`:'')+
