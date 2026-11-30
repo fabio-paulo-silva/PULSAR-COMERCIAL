@@ -131,11 +131,32 @@ def realizado_varejo():
     return pd.concat(fr, ignore_index=True) if fr else pd.DataFrame(columns=["id", "dia", "hm", "valor", "bol", "it", "b1"])
 
 
+COLS_VD = ["CodigoPedido", "DetalheSituaçãoComercial", "EstruturaPai", "CanalDistribuicao", "DataAutorizaçãoFaturamento",
+           "DataFaturamento", "ValorPedido", "Papel", "QtdeItens"]
+
+
+def ler_pedidos(a):
+    """Export de pedidos do VD só com as colunas usadas; guarda em .cache até o arquivo mudar (o do mês tem dezenas de MB)."""
+    cache = p.PASTA_CACHE / f"vd_{a.stem}.pkl"
+    chave = (a.stat().st_size, int(a.stat().st_mtime))
+    if cache.exists():
+        try:
+            k, df = pd.read_pickle(cache)
+            if k == chave:
+                return df
+        except Exception:
+            pass
+    df = p.ler_excel(a, usecols=lambda c: str(c).strip() in COLS_VD)
+    p.PASTA_CACHE.mkdir(exist_ok=True)
+    pd.to_pickle((chave, df), cache)
+    return df
+
+
 def realizado_vd():
     """Pedidos de CPF (REALIZADOS/VD) e de CNPJ (REALIZADOS/VD CNPJ); pedido repetido conta uma vez (vale o arquivo mais novo)."""
     fr = []
     for a in sorted(arquivos("VD") + arquivos("VD CNPJ"), key=lambda a: a.stat().st_mtime, reverse=True):
-        v = p.ler_excel(a)
+        v = ler_pedidos(a)
         v = v[~v["CodigoPedido"].astype(str).isin(VISTOS)]
         VISTOS.update(v["CodigoPedido"].astype(str))
         v = v[v["DetalheSituaçãoComercial"].astype(str).str.strip().str.upper() != CANCELADO_VD]
