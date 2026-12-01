@@ -528,7 +528,7 @@ function barras(lbl,real,esp,maxRef,meta,ateI,nowI,un){
   if(i<=ateI&&real[i]>0){const pc=esp[i]>0?real[i]/esp[i]:null;
    g+=`<rect class="bx-r ${i===nowI?'now':''}" x="${x(i)+1}" y="${y(real[i])}" width="${bw}" height="${T+ih-y(real[i])}" rx="3"><title>${lbl[i]} · realizado ${kbrl(real[i])}${pc!=null?` · ${pct(pc)} do ${un}`:''}</title></rect>`;
    const xr=x(i)+1+bw/2,yr=y(real[i])-5;
-   g+=`<text class="vlb" x="${xr}" y="${yr}" transform="rotate(-90 ${xr} ${yr})" dy=".32em">${rot(real[i])}${i===ateI&&pc!=null?` · ${pct(pc)}`:''}</text>`}
+   g+=`<text class="vlb" x="${xr}" y="${yr}" transform="rotate(-90 ${xr} ${yr})" dy=".32em">${rot(real[i])}</text>`}
  }
  return `<svg viewBox="0 0 ${W} ${Ht}" style="min-width:560px" role="img">${g}</svg>`;
 }
