@@ -24,3 +24,7 @@ Acompanhamento Beauty Week/
 
 # Automação local (tem token de acesso): fica só no computador
 Automacao/
+
+# Documentação de operação (pastas, automação, planilha e credenciais): fica só no computador
+OPERACAO_LOCAL.md
+DOCUMENTACAO.*
