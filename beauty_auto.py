@@ -175,7 +175,7 @@ def atualizar():
         log("  " + l)
     resumo = " · ".join(l.split(" até ")[0].split(":")[0] + " até " + l.split(" até ")[1].split(" ")[0]
                         for l in linhas if " até " in l) or "dados novos"
-    publicar(resumo)
+    publicar(resumo, [DADOS, "data/dia_meses.json"] + sorted(f"data/{a.name}" for a in (BASE / "data").glob("dia_????-??.json")))
 
 
 def uma_vez():

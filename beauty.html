@@ -342,6 +342,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 <main class="wrap">
   <section class="card filter">
     <div class="fld"><label>Visão</label><div class="seg" role="group"><button type="button" data-visao="dia">Dia</button><button type="button" data-visao="mes">Mês</button></div></div>
+    <div class="fld"><label for="fMes">Mês</label><select id="fMes"></select></div>
     <div class="fld"><label for="fDia" id="lDia">Dia</label><select id="fDia"></select></div>
     <div class="fld"><label for="fMeta">Meta</label><select id="fMeta"><option value="0">Oficial</option><option value="1">Desafio (+5%)</option></select></div>
     <div class="fld"><label for="fReg">Regional</label><select id="fReg"></select></div>
@@ -395,7 +396,7 @@ const FATOR_DESAFIO=1.05,KEY_DESAFIO='pulsar-meta-desafio';
 let DESAFIO=(()=>{const q=new URLSearchParams(location.search).get('meta');if(q)return q==='desafio';try{return localStorage.getItem(KEY_DESAFIO)==='1'}catch(e){return false}})();
 const fatorMeta=()=>DESAFIO?FATOR_DESAFIO:1;
 function aplicarDesafio(){const f=fatorMeta();for(const c of ['varejo','vd','hub'])B[c].lojas.forEach(l=>{if(l._m0==null)l._m0=l.meta;l.meta=l._m0*f});$('hDesafio').hidden=!DESAFIO;$('fMeta').value=DESAFIO?'1':'0'}
-let B=null;const S={visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',rk:'gvo',ord:{}};
+let B=null;const S={mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',rk:'gvo',ord:{}};
 
 // Indicadores: atingimento (<85% x vermelho, 85–99% amarelo, 100%+ verde) e comparação com a média do cluster
 const SINAL={ok:'<span class="sx ok" title="%T">'+ic('check')+'</span>',warn:'<span class="sx warn" title="%T">'+ic('minus')+'</span>',bad:'<span class="sx bad" title="%T">'+ic('x')+'</span>'};
@@ -786,15 +787,23 @@ $('fMeta').addEventListener('change',e=>{DESAFIO=e.target.value==='1';try{localS
 $('fGvo').addEventListener('change',e=>{S.gvo=e.target.value;S.loja='';fillFiltros();render()});
 $('fLimpar').addEventListener('click',()=>{S.reg=S.praca=S.gcv=S.gvo=S.loja='';fillFiltros();render()});
 
-const carregar=()=>fetch('data/dia.json?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);
+// Um arquivo por mês (data/dia_AAAA-MM.json) e a lista em data/dia_meses.json; sem a lista, o mês atual (data/dia.json)
+const MESES_PT=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+let MESES=[];
+const carregar=mes=>fetch((mes?`data/dia_${mes}.json`:'data/dia.json')+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);
  const lm=Date.parse(r.headers.get('Last-Modified')||'');return r.json().then(j=>{j._pub=isNaN(lm)?null:new Date(lm);return j})});
-carregar().then(j=>{
- B=j;normalizar();aplicarDesafio();S.dia=[ultimoDia('varejo'),ultimoDia('vd')].sort().pop()||B.dias[B.dias.length-1];fillFiltros();render();
+const ultimoDoMes=()=>[ultimoDia('varejo'),ultimoDia('vd')].sort().pop()||B.dias[B.dias.length-1];
+function fillMes(){const ms=MESES.length?MESES:[B.mes];$('fMes').innerHTML=ms.map(m=>`<option value="${m}" ${m===S.mes?'selected':''}>${MESES_PT[+m.slice(5)-1]}/${m.slice(0,4)}</option>`).join('')}
+function usar(j,manterDia){B=j;normalizar();aplicarDesafio();S.mes=B.mes;if(!manterDia||!B.dias.includes(S.dia))S.dia=ultimoDoMes();fillMes();fillFiltros();render()}
+$('fMes').addEventListener('change',e=>{carregar(e.target.value).then(j=>usar(j,false)).catch(()=>{$('aviso').innerHTML='<div class="aviso">Não foi possível abrir esse mês.</div>'})});
+fetch('data/dia_meses.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]).then(ms=>{MESES=Array.isArray(ms)?ms:[];
+ return carregar(MESES[MESES.length-1]).catch(()=>carregar())}).then(j=>{
+ usar(j,false);
  // identificação de quem acessa (mesma lista de pessoas do painel do mês)
  if(window.PulsarUso)fetch('data/pulsar.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}))
   .then(P=>PulsarUso.iniciar({pessoas:(P&&P.pessoas)||[],planilha:CONF.planilha||{url:'',chave:''},ambiente:CONF.ambiente,pagina:'beauty'}))
   .then(()=>registrarAcesso()).catch(()=>{});
- setInterval(()=>carregar().then(k=>{B=k;normalizar();aplicarDesafio();fillFiltros();render()}).catch(()=>{}),5*60000);
+ setInterval(()=>carregar(S.mes).then(k=>usar(k,true)).catch(()=>{}),5*60000);
 }).catch(()=>{$('aviso').innerHTML='<div class="aviso">Ainda não há dados do acompanhamento diário. Rode o processar_dia.py.</div>'});
 </script>
 </body>

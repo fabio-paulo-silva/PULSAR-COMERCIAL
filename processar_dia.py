@@ -243,12 +243,21 @@ def projecao(dias, rv, rd, lv, ld, shopping, hist, hoje):
 SEMANA = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 
 
-def main():
+def main(mes=None):
+    """Processa um mês (AAAA-MM; padrão: o mês atual). Mês passado: todos os dias contam como fechados."""
+    pb.AVISOS.clear()
+    pb.VISTOS.clear()   # pedidos do VD já lidos: zera a cada mês processado
     hoje_d = date.today()
+    passado = False
+    if mes and mes != hoje_d.strftime("%Y-%m"):
+        ini_m = pd.Timestamp(mes + "-01")
+        hoje_d = (ini_m + pd.offsets.MonthEnd(0) + pd.Timedelta(days=1)).date()
+        passado = True
+        hoje_d_mes = ini_m
     centros = p.ler_centros()
     clu = centros["CLUSTER"].astype(str).str.strip().str.upper()
     shopping = set(clu[clu == "SHOPPING"].index)
-    ini = pd.Timestamp(hoje_d.replace(day=1))
+    ini = hoje_d_mes if passado else pd.Timestamp(hoje_d.replace(day=1))
     fim = ini + pd.offsets.MonthEnd(0)
     dias_mes = [d.strftime("%Y-%m-%d") for d in pd.date_range(ini, fim)]
     hoje = hoje_d.strftime("%Y-%m-%d")
@@ -308,16 +317,22 @@ def main():
         x["temMeta"] = x["meta"] > 0
 
     com_dado = sorted(set(av) | set(ad))
-    ultimo = max([hoje] + [d for d in com_dado if d <= dias_mes[-1]])
+    ultimo = min(max([hoje] + [d for d in com_dado if d <= dias_mes[-1]]), dias_mes[-1])
     dias = [d for d in dias_mes if d <= ultimo]
-    pj = projecao(dias, rv, rd, lv, ld, shopping, hist_dados(ini), max(com_dado) if com_dado else hoje)
+    pj = projecao(dias, rv, rd, lv, ld, shopping, hist_dados(ini), hoje if passado else (max(com_dado) if com_dado else hoje))
     saida = {"geradoEm": datetime.now().isoformat(timespec="minutes"), "mes": f"{ini:%Y-%m}", "dias": dias, "diasMes": len(dias_mes),
              "painelAte": ontem_painel,
              "varejo": {"ate": av, "lojas": lv, "semMeta": sv, **pj["varejo"]},
              "vd": {"ate": ad, "lojas": ld, "semMeta": sd, "curva": uniforme(pb.VD_ABRE, pb.VD_FECHA), "abre": pb.VD_ABRE, "fecha": pb.VD_FECHA,
                     "det": pb.detalhe_vd(rd), **pj["vd"]},
              "hub": {"ate": ah, "lojas": lh, "semMeta": [], "curva": uniforme(pb.VD_ABRE, pb.VD_FECHA)}, "avisos": pb.AVISOS}
-    ARQ_SAIDA.write_text(json.dumps(saida, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    texto = json.dumps(saida, ensure_ascii=False, separators=(",", ":"))
+    arq_mes = ARQ_SAIDA.with_name(f"dia_{ini:%Y-%m}.json")
+    arq_mes.write_text(texto, encoding="utf-8")
+    if not passado:
+        ARQ_SAIDA.write_text(texto, encoding="utf-8")
+    meses = sorted(a.stem[4:] for a in ARQ_SAIDA.parent.glob("dia_????-??.json"))
+    ARQ_SAIDA.with_name("dia_meses.json").write_text(json.dumps(meses), encoding="utf-8")
 
     for canal, ls, ate in (("Varejo", lv, av), ("VD", ld, ad)):
         mm = sum(x["meta"] for x in ls); rm = sum(x["real"] for x in ls if x["dia"] <= ultimo)
@@ -330,8 +345,15 @@ def main():
               + (f" | sem meta: R$ {s:,.0f} ({', '.join(x['id'] for x in sm if x['dia'] == d)})" if s else ""))
     print(f"Curva {ultimo}: Varejo pela {pj['varejo']['base'][ultimo]}; VD pela {pj['vd']['base'][ultimo]}; "
           f"atingimento dos dias fechados do mês: Varejo {pj['varejo']['prior'][ultimo]}, VD {pj['vd']['prior'][ultimo]}")
-    print(f"OK -> {ARQ_SAIDA.relative_to(p.BASE)} ({ARQ_SAIDA.stat().st_size / 1e6:.1f} MB)")
+    print(f"OK -> {arq_mes.relative_to(p.BASE)} ({arq_mes.stat().st_size / 1e6:.1f} MB)" + ("" if passado else f" e {ARQ_SAIDA.relative_to(p.BASE)}"))
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if len(sys.argv) > 1:
+        main(sys.argv[1])            # ex.: python processar_dia.py 2026-11
+    else:
+        hoje_ = date.today()
+        if hoje_.day <= 3:           # começo do mês: refaz o mês anterior (o último dia ainda pode mudar na extração da manhã)
+            main((pd.Timestamp(hoje_.replace(day=1)) - pd.Timedelta(days=1)).strftime("%Y-%m"))
+        main()
