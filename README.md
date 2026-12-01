@@ -2,28 +2,16 @@
 
 Painel diário do time comercial: % da meta, meta de hoje, onde está a perda (boletos × IPB × preço médio) e as prioridades de ação por loja e consultor.
 
-## Como abrir
-Dê dois cliques em **`Abrir PULSAR.bat`**. Ele roda `processar_dados.py` (lê as planilhas e gera `data/pulsar.json`) e abre o painel em http://localhost:8744.
-
-## Pastas e arquivos
-| Caminho | O que é |
-|---|---|
-| `Dados/<Mês>/cupom_venda_*.xlsx` | Vendas exportadas do Retaguarda GB (por cupom ou item a item) |
-| `Metas/METAS <MÊS> VAREJO - VD.xlsx` | **Meta mensal** por loja do Canal Varejo (aba `VAREJO`) |
-| `Metas/Metas_Canal_Loja.xlsx` | Meta **diarizada**, usada só para dar o formato de cada dia |
-| `dCentros/dCentros.xlsx` | Cadastro de lojas e hierarquia (Regional, Praça, GVO) |
-| `Plano BM/Plano_BM_2026.xlsx` | BM alvo (aba Acompanhamento), BM do cluster e meta de %B1 |
-| `Ciclo/ciclo_atual.json` | Ações e agenda do ciclo vigente (trocar a cada ciclo) |
-| `apps-script/` | Script e passo a passo da planilha Google onde ficam as ações registradas |
+## Operação
+Pastas, planilhas de origem, automação, publicação e integrações ficam documentadas só no computador da equipe (fora do repositório), por segurança.
+Este arquivo descreve apenas as regras de cálculo e de leitura do painel.
 
 ## Regra das metas
-1. **Valor do mês:** vem da aba `VAREJO` do arquivo `METAS <MÊS> VAREJO...xlsx` do mês das vendas (ex.: `METAS OUTUBRO VAREJO - VD.xlsx`). O código `12175.1` (quiosque) soma na loja `12175`.
-2. **Distribuição por dia:** a meta do dia = meta mensal × peso do dia na planilha diarizada (`Metas_Canal_Loja.xlsx`). Dias com meta zero na diarizada (loja fechada) continuam zero.
-3. **Loja sem diarização** (em outubro: Ceará-Mirim 21270, Baraúna 23820 e Centro 7427): usa o formato médio das lojas da mesma praça.
+1. **Valor do mês:** a meta mensal de cada loja do Canal Varejo. Quiosque soma na loja a que pertence.
+2. **Distribuição por dia:** a meta do dia = meta mensal × peso do dia na meta diarizada. Dias com meta zero na diarizada (loja fechada) continuam zero.
+3. **Loja sem diarização:** usa o formato médio das lojas da mesma praça.
 4. **Sem o arquivo mensal do mês**, o painel usa a meta da própria planilha diarizada.
 5. **Meta de hoje:** meta do dia + gap acumulado ÷ dias restantes com meta (contando hoje). Se a loja, ou o conjunto que está sendo visto, está acima do "deveria estar", fica só a meta do dia.
-
-Para um novo mês: salve em `Metas/` o arquivo `METAS <MÊS> VAREJO - VD.xlsx` e mantenha a diarizada com as datas do mês.
 
 ## Outras regras de cálculo
 - **Boletos de venda:** cupons "Efetivado" com receita ≥ R$ 1. Cupons de brinde (Ação de Fluxo) ficam à parte.
@@ -41,7 +29,7 @@ Para um novo mês: salve em `Metas/` o arquivo `METAS <MÊS> VAREJO - VD.xlsx` e
 - **Link direto da loja:** `?loja=ID` (ou `?gvo=`, `?praca=`, `?reg=`). O último filtro fica lembrado no navegador. Com uma loja filtrada, a aba Hoje mostra a meta de hoje por consultor (pela participação na receita do período, só quem vendeu nos últimos 7 dias).
 
 ## Comparação com o ano anterior
-- Fonte: o arquivo do mesmo mês do ano anterior em `Dados/` (ex.: `Dados/Outubro 2025/cupom_venda_2025-10-01_a_2025-10-31.xlsx`). Sem arquivo, a comparação some do painel.
+- Fonte: as vendas do mesmo mês do ano anterior. Sem essa base, a comparação some do painel.
 - Mesmas regras de cupom do mês atual (só efetivados, brinde fora, sacola descontada; em 2025 não havia a campanha da sacola nem a sacola como item).
 - Mesmo dia do calendário (12/10 com 12/10) e só lojas com venda nos dois anos.
 - Variação da receita = efeito boletos ((boletos 2026 − boletos 2025) × BM 2025) + efeito boleto médio (boletos 2026 × diferença de BM).
@@ -77,7 +65,7 @@ O indicador de boletos é **% dos boletos que a meta pede**: boletos de venda ÷
 - **%B1 contra o melhor do cluster:** referência = menor %B1 entre as lojas do mesmo cluster com pelo menos 200 boletos no período (QDB fora). Valor de chegar lá = boletos de 1 item que viram 2 com o BT × preço do item de BT do ciclo. Aparece no "Por quê" e no "Como" do card da loja, na coluna %B1 e na comparação da loja (aba Lojas) e na linha de BT/BP dos consultores.
 
 ## Acompanhamento do dia (hoje.html)
-- **Fonte:** o export de cupons de hoje, salvo em `Dados/Hoje` (pode ser trocado ao longo do dia). `processar_hoje.py` (ou `Atualizar hoje.bat`) grava `data/hoje.json`. A pasta `Dados/Hoje` fica fora do fechamento D-1 do `processar_dados.py`.
+- **Fonte:** a venda parcial de hoje, atualizada ao longo do dia (fica fora do fechamento D-1).
 - **Meta de hoje** = meta diarizada + gap até ontem ÷ dias que faltam (a mesma do painel do mês); por isso o `data/pulsar.json` precisa estar fechado até ontem.
 - **Esperado até agora** = meta de hoje × parte do dia que costuma estar vendida até a hora do último cupom. A curva por hora vem dos cupons do mês no mesmo dia da semana (metade a curva da loja, metade a da rede).
 - **Ritmo agora** = vendido ÷ esperado (verde ≥ 100%, amarelo ≥ 90%, vermelho abaixo). **Projeção do dia** = vendido ÷ parte do dia já passada, comparada com o mesmo dia da semana do ano passado.
@@ -86,9 +74,7 @@ O indicador de boletos é **% dos boletos que a meta pede**: boletos de venda ÷
 - A página busca o `data/hoje.json` de novo a cada 5 minutos. Filtros e `?loja=ID` iguais aos do painel do mês.
 
 ## Consultores digitais (WhatsApp)
-- Lista em `processar_dados.py` (`DIGITAIS`, pelo código do Retaguarda): Allana Santos (1130) e João Barros (1413), de São Luís; Wanessa Menezes (1282) e Emilly Silva (795, Emilly Kailany Vicente da Silva), de Natal.
-- No painel, cada digital é uma pessoa só, somando a venda de todas as lojas em que atende. É comparado com a média do grupo digital, fica fora do time da loja (média do time, meta por consultor, "puxam para baixo") e aparece em uma tabela própria na aba Consultores.
-- Na hoje.html, os digitais aparecem como "digital (WhatsApp)", sem meta individual.
+- Cada digital é uma pessoa só no painel, somando a venda de todas as lojas em que atende. É comparado com a média do grupo digital, fica fora do time da loja e aparece em uma tabela própria na aba Consultores. Na hoje.html aparece sem meta individual.
 
 ## Aba Consultores
 Primeiro a tabela dos consultores de loja e a dos digitais, com receita/dia, boletos/dia, IPB, preço médio e %B1 contra o time (ou o grupo digital) e BT e BP contra a meta. Verde = no nível ou acima, amarelo = até 10% abaixo, vermelho = abaixo disso (no %B1, ao contrário). Embaixo, o card de cada consultor. Os botões de perfil filtram as tabelas e os cards.
@@ -102,12 +88,7 @@ Primeiro a tabela dos consultores de loja e a dos digitais, com receita/dia, bol
 - Tabela de consultores enxuta: R$ em jogo, qualidade, boletos/dia, IPB, %B1, BT · BP, preço médio e boleto médio. A cor de cada indicador vem do percentil no grupo; a referência do grupo, o detalhe do R$ em jogo e o perfil ficam na dica ao passar o mouse.
 
 ## Uso do painel (quem acessa)
-- **Identificação:** na primeira visita, o painel do mês e a hoje.html pedem o nome, com busca (todos os nomes distintos de GVO, GCVO/GPVO e GRVO do dCentros, o "TIME IAF" ou "Outro nome"). O TIME IAF (`USUARIOS_EXTRAS` em processar_dados.py) aparece na aba Uso como time interno, fora dos indicadores de gestores. Fica salvo no navegador; o selo "Usuário" no topo permite trocar. O autor do registro de ação vem preenchido com esse nome.
-- **Registro (`uso.js`):** cada página, aba ou filtro aberto grava um acesso na aba `acessos` da planilha (data e hora, nome, papel, aparelho, página, aba, regional, praça, GVO, loja, ambiente). A mesma tela não é gravada de novo antes de 30 minutos. No computador local (localhost) nada é gravado.
-- **Beauty Week:** a página `beauty.html` também identifica quem acessa e grava na mesma aba `acessos`, com página `beauty` e aba `Acompanhamento Beauty Week · <aba aberta>` (com ` · dia dd/mm` quando não é o dia mais recente).
-- **Aba Uso:** "Telas mais usadas" (acessos e pessoas por página e aba) e "Últimos acessos" (hora, quem, tela e filtro; clique num gestor para ver só os dele). Por gestor, se acessou hoje, último acesso, dias com acesso no mês, acessos, uso do painel do mês e do acompanhamento do dia, lojas filtradas e ações registradas. Com filtro, mostra os gestores com loja no filtro.
-- **Requer** o `apps-script/Codigo.gs` atualizado (op `acesso` e `?tipo=acessos`): republicar em Implantar > Gerenciar implantações > editar > Nova versão.
-- A identificação é declarada pela própria pessoa (não há login).
+- Na primeira visita a pessoa escolhe o nome; a aba Uso mostra telas mais usadas e últimos acessos por gestor.
 
 ## Avaliação das ações (aba Lojas)
 - **Dias avaliados (2):** ação cadastrada **antes das 14h** do dia da ação → o próprio dia e o seguinte; cadastrada **a partir das 14h** → os 2 dias seguintes. O horário vem do `criado_em` da planilha (ou do cadastro no navegador). Ação cadastrada depois do dia da ação conta a partir do próprio dia.
@@ -116,14 +97,13 @@ Primeiro a tabela dos consultores de loja e a dos digitais, com receita/dia, bol
 - Aparece no painel "Ação em análise" (veredito, "N de 3 indicadores subiram", período e os 3 indicadores antes → depois), na lista de ações da loja, na coluna Ação da tabela de lojas e nas ações do mês (aba Entender). O gráfico da loja destaca os 2 dias avaliados.
 
 ## Metas por consultor
-- Pasta `Metas/Consultores` (fica só no computador, como as outras planilhas). O arquivo com o nome do mês (ex.: `METAS NOVEMBRO CONSULTORES.xlsx`) traz uma linha por consultor e loja: loja (PDV), consultor (código/matrícula do Retaguarda), nome (opcional) e a meta do mês (coluna com "META" no nome). O LEIA-ME da pasta descreve o formato.
+- Meta mensal por consultor e loja, quando houver.
 - **Diarização:** meta do dia do consultor = meta do mês do consultor × (meta do dia da loja ÷ meta do mês da loja), ou seja, a mesma diarização da loja. Consultor com meta e ainda sem venda também entra no painel.
 - **Meta de hoje do consultor** = meta diarizada de hoje + gap do consultor até ontem ÷ dias que faltam (mesma regra da loja). Usada na "Meta de hoje por consultor" (painel do mês, com loja filtrada) e na hoje.html. Loja sem metas por consultor continua com a meta da loja dividida em partes iguais entre o time.
 
 ## Meses (filtro de mês)
-- O `processar_dados.py` processa cada mês com vendas em `Dados/` e meta no `Metas_Canal_Loja.xlsx` e grava `data/pulsar_AAAA-MM.json`; `data/pulsar.json` é o mês mais recente e `data/meses.json` lista os meses. Cada mês usa os 3 meses anteriores como referência e o mesmo mês do ano anterior (ex.: `Dados/NOVEMBRO 2025`).
+- Cada mês com vendas e meta vira um arquivo de dados próprio. Cada mês usa os 3 meses anteriores como referência e o mesmo mês do ano anterior.
 - O painel abre no mês atual (visão de hoje com o resultado até ontem). O filtro **Mês** abre um mês anterior para consulta; nele as abas de hoje mostram que o mês já fechou.
-- Meta mensal de loja (`METAS <MÊS> VAREJO…xlsx`, aba VAREJO): o código da loja é reconhecido pelo conteúdo da coluna, mesmo com o título trocado.
 - Metas por consultor sem código: ligadas pelo **nome** às vendas (nome completo na mesma loja; em qualquer loja; nome cortado pelo começo; primeiro e último nome; nome abreviado com todas as palavras contidas no nome das vendas; nome muito parecido na mesma loja, para erros de digitação). Quem não for encontrado aparece só com a meta e é listado no processamento.
 
 ## Hoje · Consultor
@@ -143,7 +123,7 @@ Primeiro a tabela dos consultores de loja e a dos digitais, com receita/dia, bol
 - Consultores, Lojas e Entender usam o mês até a véspera do dia escolhido.
 
 ## Constância (aba Hoje · Lojas)
-- Mede se a loja bate a meta todo dia ou só no dia de sorte: últimos 30 dias com meta até a véspera do dia escolhido (atravessa o mês anterior, que vem no bloco `pm` de cada loja gerado pelo `processar_dados.py`). Fica na aba Hoje · Lojas, junto do gráfico de atingimento da meta por dia.
+- Mede se a loja bate a meta todo dia ou só no dia de sorte: últimos 30 dias com meta até a véspera do dia escolhido (atravessa o mês anterior). Fica na aba Hoje · Lojas, junto do gráfico de atingimento da meta por dia.
 - **Dia ruim** = venda abaixo de 70% da meta do dia.
 - **Constante**: bate em 50% dos dias ou mais e tem até 20% de dias ruins. **Inconstante**: bate em menos de 25% dos dias ou tem 40% ou mais de dias ruins. **Oscila**: o resto.
 - Sem filtro de loja: tabela das lojas (dias batidos, dias ruins, boletos vs ano passado, IPB, %B1, BM) e o que as constantes da rede têm contra as inconstantes (mediana).
@@ -157,19 +137,14 @@ Primeiro a tabela dos consultores de loja e a dos digitais, com receita/dia, bol
 ## Domingo sem meta (Rua e Galeria)
 - Lojas dos clusters **Rua** e **Galeria** (coluna CLUSTER do dCentros) não abrem aos domingos: a meta do domingo é zerada e redistribuída nos outros dias do mês, na proporção da diarização. O total do mês não muda.
 - A meta dos consultores dessas lojas segue a mesma diarização (também sem domingo).
-- Exceções (loja desses clusters que abre no domingo): código da loja em `LOJAS_ABREM_DOMINGO`, no `processar_dados.py`.
+- Lojas desses clusters que abrem no domingo podem ser marcadas como exceção.
 
-## Beauty Week (beauty.html)
-- Página de acompanhamento da Beauty Week: **Total canais**, **Varejo** e **VD**, com ranking por regional, praça e GVO, e a lista de lojas/ERs.
-- Bases (pasta `Acompanhamento Beauty Week`, fora do GitHub): `METAS/METAS DIA.xlsx` (abas VAREJO e VD: PDV, praça, GVO, META, DIA) e os realizados em `REALIZADOS/VAREJO` (cupons) e `REALIZADOS/VD` (pedidos com NF emitida).
-- **Varejo:** só cupons Efetivados; realizado = soma de "Receita liquida (-) trocas".
-- **VD:** sem os pedidos "Cancelado Pelo Usuário" (DetalheSituaçãoComercial); loja = código da EstruturaPai (sem estrutura pai, como o Omnichannel, usa o CanalDistribuicao); realizado = soma do ValorPedido; dia = DataFaturamento.
-- **Ritmo (horaização):** realizado ÷ esperado até a hora do último cupom/pedido. Varejo: curva de venda por hora do mês, no mesmo dia da semana, separada em shopping (até 22h) e demais (rua, galeria, hipermercado e cash & carry, até 19h). VD (ERs): uniforme das 8h às 19h. Projeção do dia = realizado ÷ parte do dia já passada.
-- Regional pela praça (dCentros). Venda de loja/ER sem meta da Beauty Week aparece só no rodapé, fora do ranking.
-- **HUBs** (aba HUB das metas): realizado da base do VD pelo código do **CanalDistribuicao**, sem os cancelados, somando o ValorPedido. HUB sem DIA vale para o dia mais recente; HUB sem META aparece como "sem meta" (sem % e sem GAP). Fica fora do Total canais e do Ranking, porque esses pedidos já contam nas ERs.
-- Atualização automática: dê dois cliques em `Beauty Week - atualizar sozinho.bat`. A janela vigia `REALIZADOS/VAREJO` e `REALIZADOS/VD` e, a cada arquivo novo, processa e publica nas branches main e develop. Feche a janela para parar. Registro em `Acompanhamento Beauty Week/atualizacao_automatica.log`. Para rodar de hora em hora pelo Agendador de Tarefas do Windows: `pythonw beauty_auto.py --uma-vez` (só publica se um arquivo de realizado ou a planilha de metas mudou).
-- Códigos somados em outro PDV (`SOMAR_EM` no `processar_beauty.py`): o realizado da estrutura 25047 entra na Santa Luzia (20933).
-- Aba Detalhe VD: pedido médio e itens/pedido por segmentação (coluna Papel) e pedidos por faixa de valor (`FAIXAS_VD` no `processar_beauty.py`), respeitando dia, regional, praça e GVO.
-- Projeção do dia: curva por hora do dia equivalente da Black Friday de 2025 (Varejo: `Dados/NOVEMBRO 2025`; VD: `Acompanhamento Beauty Week/BASE 2025/VD`, ou a média dos dias fechados da campanha enquanto não houver base) e mistura com o atingimento dos dias já fechados, pesada pela parte do dia que já passou. Detalhes no topo do `processar_beauty.py`.
-- Varejo: o processamento também lê o export de cupons de `Dados/Hoje` (o mesmo do acompanhamento do dia) e, para cada dia, usa o arquivo salvo por último.
-- Atualizar: salve os arquivos novos nas pastas e rode **Atualizar Beauty Week.bat** (ou `python processar_beauty.py`); depois publique o `data/beauty.json`.
+## Acompanhamento Diário (beauty.html)
+- Acompanhamento de Varejo, VD e Total canais, com as visões **Dia** e **Mês**, filtros de mês, dia, meta (oficial ou desafio +5%), regional, praça, gerente de canal, GVO e loja/ER.
+- **Metas:** Varejo = meta diarizada do painel do mês; VD = meta mensal de cada ER distribuída pela diarização do VD. ER ou HUB sem meta aparece com o realizado e fica fora do % e do GAP.
+- **Realizado:** Varejo = cupons efetivados, receita líquida (−) trocas; VD = pedidos com NF emitida no dia, sem os cancelados pelo usuário, loja pela estrutura pai; HUBs pela mesma base do VD (fora do Total canais e do Ranking).
+- **Ritmo e projeção do dia:** parte do dia já vendida pela curva de venda por hora (mesmo dia da semana das últimas semanas), misturada com o atingimento dos dias já fechados do mês, pesada pela parte do dia que já passou.
+- **Visão mês:** meta do mês inteiro e realizado do dia 1 até o dia escolhido; projeção do mês = dias anteriores + projeção do dia + meta dos dias que faltam × atingimento do mês até a véspera.
+
+## Beauty Week (até 29/11/2026)
+- Mesmo acompanhamento, com as metas da campanha e as curvas por hora do dia equivalente da Black Friday do ano anterior.
