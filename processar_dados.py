@@ -719,7 +719,12 @@ def main(alvo=None, saida_arq=None):
         "diasMes": dias_mes,
         "referencia": {"inicio": ini_ref.strftime("%Y-%m-%d"), "fim": (ini_mes - pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
                        "diasComVenda": int(ref["data"].nunique())},
-        "lojasSemMeta": [{"id": l, "nome": nomes_venda.get(l, l)} for l in sem_meta],
+        # loja com venda e sem meta no mês: vai com o cadastro e a venda por dia (o painel mostra "sem meta", fora do %)
+        "lojasSemMeta": [{"id": l, "nome": str((centros.loc[l, "LOJA"] if l in centros.index else None) or nomes_venda.get(l, l)).strip().title(),
+                          **({"praca": str(centros.loc[l, "PRAÇA"]), "gestor": str(centros.loc[l, "GVO"]), "canal": str(centros.loc[l, "GCVO/GPVO"]),
+                              "grvo": str(centros.loc[l, "GRVO"]), "regional": str(centros.loc[l, "REGIONAL"]), "cluster": str(centros.loc[l, "CLUSTER"])}
+                             if l in centros.index else {}),
+                          "rec": serie(mes[mes["loja"] == l], "rec"), "bol": serie(mes[mes["loja"] == l], "bol")} for l in sem_meta],
         "planoBM": plano_rede,
         "pessoas": pessoas_do_cadastro(centros, {l["id"] for l in lojas_out}),
         "anoAnterior": None if aa is None else {"ano": ini_mes.year - 1, "ultimoDia": int(aa["data"].max().day),
