@@ -274,7 +274,8 @@ def main(mes=None):
     # metas e cadastro
     mv = metas_varejo(ini, fim, centros)
     mv_d = {(l, d.strftime("%Y-%m-%d")): v for l, d, v in zip(mv["loja"], mv["data"], mv["meta"])}
-    lojas_v = sorted(set(mv.loc[mv["meta"] > 0, "loja"]))
+    # lojas com meta no mês + lojas do cadastro com venda no mês e sem meta (aparecem com o realizado e "sem meta", fora do %)
+    lojas_v = sorted(set(mv.loc[mv["meta"] > 0, "loja"]) | (set(rv["id"].dropna()) & set(centros.index)))
     md, mh = pb.ler_metas("VD"), pb.ler_metas("HUB")
     md_d = metas_vd(ini, fim)
     # linha da METAS DIA (aba VD) para a ER no dia vale por cima da diarização
