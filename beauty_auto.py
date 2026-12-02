@@ -72,7 +72,11 @@ def pronto(sig, ler=assinatura):
     if ler() != sig:
         return False
     try:
+        # só os arquivos de realizado precisam abrir; planilha de metas aberta no Excel é lida por cópia no processamento
+        pastas = tuple(str(p) for p in PASTAS)
         for nome, _, _ in sig:
+            if not nome.startswith(pastas):
+                continue
             with open(nome, "rb"):
                 pass
     except OSError:
