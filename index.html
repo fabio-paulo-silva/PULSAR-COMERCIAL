@@ -791,8 +791,9 @@ function init(json){
  cons=juntaDigitais(D.consultores);
  PB=D.planoBM||null;if(PB&&PB.b1Meta)F.b1=PB.b1Meta;
  guardar(lojas);guardar(cons);
- // mantém o dia escolhido ao trocar a meta (oficial/desafio); ao trocar de mês, volta para hoje
- const mesAtual=D.ontem.slice(0,7);aplicarRef(REF_MES===mesAtual&&REF?REF:LASTR+1);REF_MES=mesAtual;
+ // mantém o dia escolhido ao trocar a meta (oficial/desafio); ao trocar de mês, volta para hoje.
+ // Mês já fechado abre no último dia, como estava durante o mês (todas as abas liberadas); "Mês inteiro" continua no filtro de dia.
+ const mesAtual=D.ontem.slice(0,7);aplicarRef(REF_MES===mesAtual&&REF?REF:Math.min(LASTR+1,DAYS));REF_MES=mesAtual;
  recalc();calcBmMax();
 }
 /* ---------- Dia escolhido no filtro de data ----------
