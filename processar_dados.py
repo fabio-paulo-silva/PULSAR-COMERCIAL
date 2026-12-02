@@ -421,10 +421,34 @@ def sem_domingo(metas: pd.DataFrame, centros: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------- cadastro
+ARQ_CENTROS_COMPL = BASE / "dCentros" / "complemento" / "dCentros_complemento.xlsx"   # REGIONAL, CLUSTER, UF e CIDADE de reserva
+
+
+def arquivo_centros() -> Path:
+    """A planilha mais recente da pasta dCentros (o nome pode mudar, ex.: dCentros_1.xlsx)."""
+    arqs = [a for a in (BASE / "dCentros").glob("*.xlsx") if not a.name.startswith("~$")]
+    return max(arqs, key=lambda a: a.stat().st_mtime) if arqs else ARQ_CENTROS
+
+
 def ler_centros() -> pd.DataFrame:
-    c = ler_excel(ARQ_CENTROS)
+    c = ler_excel(arquivo_centros())
+    c = c[pd.to_numeric(c["BCPS"], errors="coerce").notna()].copy()   # linhas de conta/total no fim da planilha ficam de fora
     c["loja"] = c["BCPS"].map(cod_loja)
-    return c.drop_duplicates("loja").set_index("loja")
+    c = c.drop_duplicates("loja").set_index("loja")
+    # planilha sem REGIONAL/CLUSTER/UF/CIDADE: completa pela versão anterior (por loja) e a regional pela praça
+    falta = [k for k in ("REGIONAL", "CLUSTER", "UF", "CIDADE") if k not in c.columns]
+    if falta and ARQ_CENTROS_COMPL.exists():
+        b = ler_excel(ARQ_CENTROS_COMPL)
+        b = b[pd.to_numeric(b["BCPS"], errors="coerce").notna()].copy()
+        b["loja"] = b["BCPS"].map(cod_loja)
+        b = b.drop_duplicates("loja").set_index("loja")
+        for k in falta:
+            if k in b.columns:
+                c[k] = c.index.map(b[k])
+        if "REGIONAL" in falta and "REGIONAL" in b.columns:
+            reg = b.dropna(subset=["REGIONAL"]).groupby("PRAÇA")["REGIONAL"].first()
+            c["REGIONAL"] = c["REGIONAL"].fillna(c["PRAÇA"].map(reg))
+    return c
 
 
 # Usuários fora do cadastro de lojas que também aparecem na identificação (interno = não conta como gestor na aba Uso)
