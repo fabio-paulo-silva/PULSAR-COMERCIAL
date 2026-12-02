@@ -1196,6 +1196,16 @@ const $=id=>document.getElementById(id);
 const NIVEIS=[['reg',l=>l.regional],['praca',l=>l.praca],['gvo',l=>l.gestor],['loja',l=>l.id]];
 const filtra=(ate)=>lojas.filter(l=>NIVEIS.slice(0,ate).every(([k,f])=>!S[k]||f(l)===S[k]));
 function escopo(){return filtra(4)}
+// Lojas com venda e sem meta no mês (ex.: sem meta mensal ainda): aparecem à parte, fora do % da meta, do GAP e dos rankings
+function semMetaCard(){
+ const rows=(D.lojasSemMeta||[]).filter(l=>NIVEIS.every(([k,f])=>!S[k]||f(l)===S[k]))
+  .map(l=>({l,r:sum((l.rec||[]).slice(0,LAST)),b:sum((l.bol||[]).slice(0,LAST))})).filter(x=>x.r>0).sort((x,y)=>y.r-x.r);
+ if(!rows.length)return '';
+ return `<section class="sec"><div class="card"><div class="card-hd"><div><h2>Lojas sem meta no mês (${rows.length})</h2><p>Venda até ${dd(LAST)} · fora do % da meta, do GAP e dos rankings</p></div></div>
+  <div class="tw"><table><thead><tr><th>Loja</th><th>Praça · GVO</th><th class="r">Realizado</th><th class="r">Boletos</th><th class="r">Meta</th></tr></thead><tbody>
+  ${rows.map(x=>`<tr><td><b>${esc(x.l.nome)}</b> <span class="mf">${esc(x.l.id)}</span></td><td class="mf">${esc(x.l.praca||'—')} · ${esc(x.l.gestor||'—')}</td><td class="r tnum"><b>${brl(x.r)}</b></td><td class="r tnum">${fx(x.b)}</td><td class="r mf">sem meta</td></tr>`).join('')}
+  </tbody></table></div></div></section>`;
+}
 /* ================= Render ================= */
 function render(){
  const ls=escopo(),ids=new Set(ls.map(l=>l.id)),a=aggL(ls);
@@ -1234,6 +1244,7 @@ function render(){
  const TABS=[['hoje','Hoje · Lojas','zap'],['hojecons','Hoje · Consultor','user-check'],['consultores','Consultores','users'],['lojas','Lojas','store'],['entender','Entender','search'],['ranking','Ranking','trophy'],['uso','Uso','activity']];
  $('tabs').innerHTML=TABS.map(([id,l,i])=>`<button class="tab ${S.tab===id?'on':''}" data-tab="${id}">${ic(i)}<span>${l}</span></button>`).join('');
  ({hoje:vHoje,hojecons:vHojeCons,ranking:vRanking,entender:vEntender,lojas:vLojas,consultores:vCons,uso:vUso})[S.tab](ls,cs,a);
+ if(['hoje','lojas','ranking'].includes(S.tab))$('view').insertAdjacentHTML('beforeend',semMetaCard());
  icons();
  // registra o acesso (página do mês, aba e filtro); o uso.js não repete a mesma tela antes de 30 minutos
  if(window.PulsarUso)PulsarUso.registrar({pagina:'mes',aba:S.tab+(DESAFIO?' · desafio':'')+(REF!==LASTR+1?` · dia ${dd(Math.min(REF,DAYS))}`:''),regional:S.reg,praca:S.praca,gvo:S.gvo,loja_id:S.loja||(S.tab==='lojas'&&S.foco?S.foco:'')});
