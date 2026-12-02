@@ -135,7 +135,8 @@ def grade(ids, dias, metas, cad, centros, hoje):
         cen = centros.loc[i] if i in centros.index else None
         nome = c["nome"] if c is not None else (cen["LOJA"] if cen is not None else i)
         praca = c["praca"] if c is not None else (cen["PRAÇA"] if cen is not None else "—")
-        gvo = c["gvo"] if c is not None else (cen["GVO"] if cen is not None else "—")
+        # GVO: o do cadastro de lojas (dCentros) manda; sem ele, o da planilha de metas
+        gvo = cen["GVO"] if cen is not None and pd.notna(cen["GVO"]) and str(cen["GVO"]).strip() else (c["gvo"] if c is not None else "—")
         for d in dias:
             mt = float(metas.get((i, d), 0.0))
             if d > hoje and mt <= 0:
