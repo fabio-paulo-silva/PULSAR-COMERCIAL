@@ -331,7 +331,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
       <p class="bwsub">Varejo · VD · Total canais</p></div>
     <div class="chips">
       <div class="glass atual"><i data-lucide="refresh-cw"></i><span id="hData">Carregando…</span></div>
-      <div class="glass desafio" id="hDesafio" hidden><i data-lucide="flame"></i><span>Meta Desafio · +5%</span></div>
+      <div class="glass desafio" id="hDesafio" hidden><i data-lucide="flame"></i><span id="hDesafioTxt">Meta Desafio · +5%</span></div>
       <a class="glass" href="hoje.html"><i data-lucide="activity"></i><span>Acompanhar o dia</span></a>
       <a class="glass" href="index.html"><i data-lucide="calendar-days"></i><span>Painel do mês</span></a>
       <button class="glass tema" type="button" id="bTema" aria-label="Alternar modo claro ou escuro"></button>
@@ -344,7 +344,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
     <div class="fld"><label>Visão</label><div class="seg" role="group"><button type="button" data-visao="dia">Dia</button><button type="button" data-visao="mes">Mês</button></div></div>
     <div class="fld"><label for="fMes">Mês</label><select id="fMes"></select></div>
     <div class="fld"><label for="fDia" id="lDia">Dia</label><select id="fDia"></select></div>
-    <div class="fld"><label for="fMeta">Meta</label><select id="fMeta"><option value="0">Oficial</option><option value="1">Desafio (+5%)</option></select></div>
+    <div class="fld"><label for="fMeta">Meta</label><select id="fMeta"><option value="0">Oficial</option><option value="1">Desafio (+5%)</option><option value="2">Pódio IAF (+6,3%)</option></select></div>
     <div class="fld"><label for="fReg">Regional</label><select id="fReg"></select></div>
     <div class="fld"><label for="fPraca">Praça</label><select id="fPraca"></select></div>
     <div class="fld"><label for="fGcv">Gerente de canal</label><select id="fGcv"></select></div>
@@ -392,10 +392,11 @@ const SEMANA=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
 const CANAIS=[['total','Total canais','layers'],['varejo','Varejo','store'],['vd','VD','truck'],['vddet','Detalhe VD','list'],['hub','HUBs','warehouse']];
 const VISOES=[['regional','Regional'],['praca','Praça'],['gcv','Gerente de canal'],['gvo','GVO']];
 // Meta Desafio: todas as metas × 1,05 (mesmo fator e mesma escolha lembrada do painel do mês; ?meta=desafio abre direto)
-const FATOR_DESAFIO=1.05,KEY_DESAFIO='pulsar-meta-desafio';
-let DESAFIO=(()=>{const q=new URLSearchParams(location.search).get('meta');if(q)return q==='desafio';try{return localStorage.getItem(KEY_DESAFIO)==='1'}catch(e){return false}})();
-const fatorMeta=()=>DESAFIO?FATOR_DESAFIO:1;
-function aplicarDesafio(){const f=fatorMeta();for(const c of ['varejo','vd','hub'])B[c].lojas.forEach(l=>{if(l._m0==null)l._m0=l.meta;l.meta=l._m0*f});$('hDesafio').hidden=!DESAFIO;$('fMeta').value=DESAFIO?'1':'0'}
+// Nível da meta: 0 = oficial, 1 = Desafio (+5%), 2 = Pódio IAF (+6,3%). ?meta=desafio ou ?meta=podio abre direto.
+const NIVEIS_META=[{f:1,t:''},{f:1.05,t:'Meta Desafio · +5%',a:'desafio'},{f:1.063,t:'Meta Pódio IAF · +6,3%',a:'pódio IAF'}],KEY_DESAFIO='pulsar-meta-desafio';
+let NIVEL_META=(()=>{const q=new URLSearchParams(location.search).get('meta');if(q)return q==='podio'?2:q==='desafio'?1:0;try{const v=localStorage.getItem(KEY_DESAFIO);return v==='2'?2:v==='1'?1:0}catch(e){return 0}})();
+const fatorMeta=()=>NIVEIS_META[NIVEL_META].f;
+function aplicarDesafio(){const f=fatorMeta();for(const c of ['varejo','vd','hub'])B[c].lojas.forEach(l=>{if(l._m0==null)l._m0=l.meta;l.meta=l._m0*f});$('hDesafio').hidden=!NIVEL_META;$('hDesafioTxt').textContent=NIVEIS_META[NIVEL_META].t;$('fMeta').value=String(NIVEL_META)}
 let B=null;const S={mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',rk:'gvo',ord:{}};
 
 // Indicadores: atingimento (<85% x vermelho, 85–99% amarelo, 100%+ verde) e comparação com a média do cluster
@@ -684,7 +685,7 @@ const ABAS_BW={total:'Total canais',varejo:'Varejo',vd:'VD',vddet:'Detalhe VD',h
 function registrarAcesso(){
  if(!window.PulsarUso||!B)return;
  const ult=[ultimoDia('varejo'),ultimoDia('vd')].sort().pop();
- PulsarUso.registrar({pagina:'beauty',aba:`Acompanhamento Diário · ${S.visao==='mes'?'Mês':'Dia'} · ${ABAS_BW[S.canal]||S.canal}`+(DESAFIO?' · desafio':'')+(S.dia&&S.dia!==ult?` · dia ${S.dia.slice(8)}/${S.dia.slice(5,7)}`:''),
+ PulsarUso.registrar({pagina:'beauty',aba:`Acompanhamento Diário · ${S.visao==='mes'?'Mês':'Dia'} · ${ABAS_BW[S.canal]||S.canal}`+(NIVEL_META?' · '+NIVEIS_META[NIVEL_META].a:'')+(S.dia&&S.dia!==ult?` · dia ${S.dia.slice(8)}/${S.dia.slice(5,7)}`:''),
   regional:S.reg,praca:S.praca,gvo:S.gvo,loja_id:S.loja});
 }
 // Horários da tarefa agendada que atualiza e publica: de 30 em 30 min das 09:00 às 23:30 e a última às 00:00
@@ -734,7 +735,7 @@ $('fReg').addEventListener('change',e=>{S.reg=e.target.value;S.praca=S.gcv=S.gvo
 $('fPraca').addEventListener('change',e=>{S.praca=e.target.value;S.gcv=S.gvo=S.loja='';fillFiltros();render()});
 $('fGcv').addEventListener('change',e=>{S.gcv=e.target.value;S.gvo=S.loja='';fillFiltros();render()});
 $('fLoja').addEventListener('change',e=>{S.loja=e.target.value;render()});
-$('fMeta').addEventListener('change',e=>{DESAFIO=e.target.value==='1';try{localStorage.setItem(KEY_DESAFIO,DESAFIO?'1':'0')}catch(x){}aplicarDesafio();render()});
+$('fMeta').addEventListener('change',e=>{NIVEL_META=+e.target.value||0;try{localStorage.setItem(KEY_DESAFIO,String(NIVEL_META))}catch(x){}aplicarDesafio();render()});
 $('fGvo').addEventListener('change',e=>{S.gvo=e.target.value;S.loja='';fillFiltros();render()});
 $('fLimpar').addEventListener('click',()=>{S.reg=S.praca=S.gcv=S.gvo=S.loja='';fillFiltros();render()});
 
