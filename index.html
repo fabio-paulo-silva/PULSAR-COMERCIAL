@@ -647,6 +647,7 @@ dialog .hd h3{font-size:18px}
 /* botões de destaque no topo (Uso e Ações dos gestores) */
 .hbtns{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
 .hbtn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:10px 18px;font:800 14px var(--font-sans);cursor:pointer;background:var(--primary);color:var(--primary-fg);box-shadow:0 8px 18px -8px oklch(0.76 0.19 152 / .7)}
+.btn.voltar{background:var(--primary);color:var(--primary-fg);border:0;font-weight:800}
 .hbtn.sec2{background:#fff;color:oklch(0.17 0.06 242)} .hbtn:hover{filter:brightness(1.06)} .hbtn.on{outline:3px solid oklch(1 0 0 / .65);outline-offset:2px}
 /* Lojas: filtros rápidos, indicadores em selos e linhas mais limpas */
 .lseg{display:flex;flex-wrap:wrap;gap:6px} .lseg button{border:1px solid var(--border);background:var(--card);border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px;color:var(--muted-fg);cursor:pointer}
@@ -1322,9 +1323,9 @@ function vRanking(ls){
  </section>`;
 }
 function vUso(ls){
- if(!USO.dados&&!USO.erro){$('view').innerHTML='<section class="sec"><p class="mf">Carregando os acessos…</p></section>';carregarUso().then(()=>{if(S.tab==='uso')render()});return}
+ if(!USO.dados&&!USO.erro){$('view').innerHTML=`<section class="sec">${voltarHTML()}<p class="mf">Carregando os acessos…</p></section>`;carregarUso().then(()=>{if(S.tab==='uso')render()});return}
  if(!USO.dados){
-  $('view').innerHTML=`<section class="sec"><div class="card pad"><h2 style="font-size:18px">Os acessos ainda não estão disponíveis</h2><p class="mf">${USO.erro==='uso'?'O registro de acessos não foi publicado junto com o painel.':'Não foi possível ler os acessos agora. Tente de novo em alguns minutos.'}</p></div></section>`;
+  $('view').innerHTML=`<section class="sec">${voltarHTML()}<div class="card pad"><h2 style="font-size:18px">Os acessos ainda não estão disponíveis</h2><p class="mf">${USO.erro==='uso'?'O registro de acessos não foi publicado junto com o painel.':'Não foi possível ler os acessos agora. Tente de novo em alguns minutos.'}</p></div></section>`;
   return;
  }
  const hojeStr=dataLocal(new Date()),ids=new Set(ls.map(l=>l.id)),filtrado=S.reg||S.praca||S.gvo||S.loja;
@@ -1340,7 +1341,7 @@ function vUso(ls){
  const freq=r=>{const v=diasCorridos?r.dias/diasCorridos:0;return `<div class="atb"><div class="bar"><i style="width:${Math.min(100,v*100)}%;background:${v>=.6?'var(--primary)':v>0?'var(--warning)':'var(--destructive)'}"></i></div><div class="t"><span class="mf">${r.dias} de ${diasCorridos} dias</span></div></div>`};
  const sel=S.usoNome?acs.filter(a=>a.nome===S.usoNome).sort((a,b)=>b.quando.localeCompare(a.quando)).slice(0,60):[];
  const tela=a=>a.pagina==='beauty'?(a.aba||'Acompanhamento Diário'):a.pagina==='hoje'?'Acompanhamento do dia':'Painel do mês · '+(ABAS_TXT[a.aba]||a.aba);
- $('view').innerHTML=`<section class="sec">
+ $('view').innerHTML=`<section class="sec">${voltarHTML()}
   <div class="gst">
    <div class="card kpi"><p class="lbl">Acessaram hoje</p><p class="val ${hj>=tot/2?'c-ok':'c-bad'}">${hj} <small class="mf" style="font-size:15px">de ${tot}</small></p><p class="kl">${pct(tot?hj/tot:0)} dos gestores${filtrado?' do filtro':''}</p></div>
    <div class="card kpi"><p class="lbl">Acessaram no mês</p><p class="val">${mesN} <small class="mf" style="font-size:15px">de ${tot}</small></p><p class="kl">${MESES[MES]}</p></div>
@@ -1356,6 +1357,8 @@ function vUso(ls){
    <div class="tw"><table><thead><tr><th>Quando</th><th>Tela</th><th>Filtro</th></tr></thead><tbody>${sel.map(a=>`<tr><td class="tnum">${quando(a.quando)}</td><td>${esc(tela(a))}</td><td class="mf">${esc(filtroTxt(a))}</td></tr>`).join('')||'<tr><td colspan="3" class="mf">Sem acessos no mês.</td></tr>'}</tbody></table></div></div>`:''}
  </section>`;
 }
+// volta para a aba do painel do mês que estava aberta antes de Ações ou Uso
+const voltarHTML=()=>`<div><button type="button" class="btn voltar" data-tab="${S.voltar||'hoje'}">${ic('arrow-left')}Voltar ao painel do mês</button></div>`;
 /* ================= Ações dos gestores: quem registrou o quê, em quais lojas e com que resultado ================= */
 function vAcoes(ls){
  const ids=new Set(ls.map(l=>l.id)),filtrado=S.reg||S.praca||S.gvo||S.loja;
@@ -1375,7 +1378,7 @@ function vAcoes(ls){
  const av=tot.ok+tot.bad+tot.neu;
  const sel=S.acGest?rows.find(r=>r.nome===S.acGest):null;
  const pil=k=>k==='ok'?'<span class="pill p-ok">Deu certo</span>':k==='bad'?'<span class="pill p-bad">Não deu certo</span>':k==='neu'?'<span class="pill">Neutro</span>':k==='sem'?'<span class="pill">Sem venda para medir</span>':'<span class="pill p-warn">Aguardando</span>';
- $('view').innerHTML=`<section class="sec">
+ $('view').innerHTML=`<section class="sec">${voltarHTML()}
   <div class="gst">
    <div class="card kpi"><p class="lbl">Ações registradas</p><p class="val">${fx(ac.length)}</p><p class="kl">em ${MESES[MES]}${filtrado?', no filtro':''}</p></div>
    <div class="card kpi"><p class="lbl">Gestores que registraram</p><p class="val ${comAc>=pessoas.length/2?'c-ok':'c-bad'}">${comAc} <small class="mf" style="font-size:15px">de ${pessoas.length}</small></p><p class="kl">${pessoas.length-comAc} sem nenhuma ação no mês</p></div>
@@ -2344,7 +2347,7 @@ document.addEventListener('click',e=>{
  if(d.creg){const c=consById(d.creg),p=perfil(c),P=PERFIS[p.k];abrir(null,c.loja,c.id);$('dTipo').value=P.acao;$('dDesc').value=P.passos(c,p)[0].replace(/<[^>]+>/g,'')+(alav(p.k)?` · ${alav(p.k).acao}`:'');$('dCtx').innerHTML=`<b>Perfil:</b> ${P.n} · ${esc(c.nome)} · ${esc(lojaById(c.loja).nome)}`;return}
  if(d.acsel){S.acSel=+d.acsel;S.chart='dia';render();return}
  if(d.drill!=null){S.loja=d.drill;S.foco=S.loja||null;fillFiltros();lembrarFiltro();render();$('view').scrollIntoView({behavior:'smooth',block:'start'});return}
- if(d.tab){S.tab=d.tab;render();if(t.classList.contains('hbtn'))$('view').scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(d.tab){if(['acoes','uso'].includes(d.tab)&&!['acoes','uso'].includes(S.tab))S.voltar=S.tab;S.tab=d.tab;render();if(t.classList.contains('hbtn')||t.classList.contains('voltar'))$('view').scrollIntoView({behavior:'smooth',block:'start'});return}
  if(d.reg!=null){const t=FIRED[+d.reg];abrir(t);const x=alav(t.g);if(x){if(TIPOS[x.tipo])$('dTipo').value=x.tipo;$('dDesc').value=`${x.acao}: ${x.detalhe||''}`}return}
  if(d.novo){abrir(null,d.novo);return}
  if(d.del){removerAcao(+d.del);render();return}
