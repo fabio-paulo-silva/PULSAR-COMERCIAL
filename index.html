@@ -644,6 +644,18 @@ dialog .hd h3{font-size:18px}
 @media (prefers-reduced-motion:no-preference){.fade{animation:fade .35s ease-out}}
 @keyframes fade{from{opacity:.4;transform:translateY(8px)}to{opacity:1;transform:none}}
 .bwtop{display:flex;justify-content:flex-start}
+/* botões de destaque no topo (Uso e Ações dos gestores) */
+.hbtns{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.hbtn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:10px 18px;font:800 14px var(--font-sans);cursor:pointer;background:var(--primary);color:var(--primary-fg);box-shadow:0 8px 18px -8px oklch(0.76 0.19 152 / .7)}
+.hbtn.sec2{background:#fff;color:oklch(0.17 0.06 242)} .hbtn:hover{filter:brightness(1.06)} .hbtn.on{outline:3px solid oklch(1 0 0 / .65);outline-offset:2px}
+/* Lojas: filtros rápidos, indicadores em selos e linhas mais limpas */
+.lseg{display:flex;flex-wrap:wrap;gap:6px} .lseg button{border:1px solid var(--border);background:var(--card);border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px;color:var(--muted-fg);cursor:pointer}
+.lseg button.on{background:var(--primary);border-color:var(--primary);color:var(--primary-fg)} .lseg b{margin-left:4px}
+.ibs{display:flex;flex-wrap:wrap;gap:4px;min-width:270px;max-width:330px} .ib{display:inline-flex;align-items:center;gap:4px;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap}
+.ib.ok{background:oklch(0.76 0.19 152 / .14);color:var(--success-ink)} .ib.wn{background:oklch(0.78 0.16 70 / .18);color:var(--warning-ink)} .ib.bd{background:oklch(0.58 0.21 22 / .12);color:var(--destructive)}
+.atb{display:flex;flex-direction:column;gap:4px;min-width:150px} .atb .bar{position:relative;height:8px;border-radius:99px;background:var(--muted)} .atb .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.atb .bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--foreground);opacity:.6} .atb .t{display:flex;justify-content:space-between;font-size:12px} .atb .t strong{font-size:14px}
+.gst{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
 .bwbtn{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:10px 18px;font-weight:800;text-decoration:none;background:var(--primary);color:var(--primary-fg);box-shadow:var(--shadow-card)}
 .bwbtn:hover{filter:brightness(1.06)}
 </style>
@@ -665,6 +677,10 @@ dialog .hd h3{font-size:18px}
       <div class="glass amb" id="hAmb" hidden><i data-lucide="flask-conical"></i><span>Desenvolvimento</span></div>
       <a class="glass" href="hoje.html" style="text-decoration:none"><i data-lucide="activity"></i><span>Acompanhar o dia</span></a>
       <div class="glass" id="hPlan" title="Onde as ações registradas ficam salvas"><i data-lucide="sheet"></i><span id="hPlanTxt">Ações: neste navegador</span></div>
+    </div>
+    <div class="hbtns">
+      <button type="button" class="hbtn" data-tab="acoes" id="hbAcoes"><i data-lucide="clipboard-list"></i>Ações dos gestores</button>
+      <button type="button" class="hbtn sec2" data-tab="uso" id="hbUso"><i data-lucide="activity"></i>Uso do painel</button>
     </div>
   </div></div>
 </header>
@@ -1189,7 +1205,7 @@ function avaliar(ls){
 }
 
 /* ================= Estado e escopo ================= */
-const S={reg:'',praca:'',gvo:'',loja:'',cons:'',tab:'hoje',pfil:'',chart:'dia',acSel:null,foco:null,sort:{lojas:['gapR',1],cons:['emJogo',-1],uso:['ult',1]},usoNome:''};
+const S={lojF:'todas',acGest:'',reg:'',praca:'',gvo:'',loja:'',cons:'',tab:'hoje',pfil:'',chart:'dia',acSel:null,foco:null,sort:{lojas:['gapR',1],cons:['emJogo',-1],uso:['ult',1]},usoNome:''};
 let FIRED=[];
 const $=id=>document.getElementById(id);
 // Hierarquia dos filtros: Regional -> Praça -> GVO -> Loja -> Consultor
@@ -1241,10 +1257,12 @@ function render(){
     <div><span>BT necessário</span><b>${pct(F.bt)}</b><small>hoje ${pct(a.pBT)}</small></div>
     <div><span>BP necessário</span><b>${pct(F.bp)}</b><small>hoje ${pct(a.pBP)} · boletos ≥ R$ 120</small></div>
    </div></div>`;
- const TABS=[['hoje','Hoje · Lojas','zap'],['hojecons','Hoje · Consultor','user-check'],['consultores','Consultores','users'],['lojas','Lojas','store'],['entender','Entender','search'],['ranking','Ranking','trophy'],['uso','Uso','activity']];
+ if(['entender','ranking'].includes(S.tab))S.tab='hoje';
+ const TABS=[['hoje','Hoje · Lojas','zap'],['hojecons','Hoje · Consultor','user-check'],['consultores','Consultores','users'],['lojas','Lojas','store']];
  $('tabs').innerHTML=TABS.map(([id,l,i])=>`<button class="tab ${S.tab===id?'on':''}" data-tab="${id}">${ic(i)}<span>${l}</span></button>`).join('');
- ({hoje:vHoje,hojecons:vHojeCons,ranking:vRanking,entender:vEntender,lojas:vLojas,consultores:vCons,uso:vUso})[S.tab](ls,cs,a);
- if(['hoje','lojas','ranking'].includes(S.tab))$('view').insertAdjacentHTML('beforeend',semMetaCard());
+ document.querySelectorAll('.hbtn').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
+ ({hoje:vHoje,hojecons:vHojeCons,ranking:vRanking,entender:vEntender,lojas:vLojas,consultores:vCons,uso:vUso,acoes:vAcoes})[S.tab](ls,cs,a);
+ if(['hoje','lojas'].includes(S.tab))$('view').insertAdjacentHTML('beforeend',semMetaCard());
  icons();
  // registra o acesso (página do mês, aba e filtro); o uso.js não repete a mesma tela antes de 30 minutos
  if(window.PulsarUso)PulsarUso.registrar({pagina:'mes',aba:S.tab+(DESAFIO?' · desafio':'')+(REF!==LASTR+1?` · dia ${dd(Math.min(REF,DAYS))}`:''),regional:S.reg,praca:S.praca,gvo:S.gvo,loja_id:S.loja||(S.tab==='lojas'&&S.foco?S.foco:'')});
@@ -1261,7 +1279,7 @@ async function carregarUso(force){
 }
 const dataLocal=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 // Detalhe do uso: telas mais usadas e histórico dos últimos acessos (página, aba e filtro), com filtro por pessoa
-const ABAS_TXT={hoje:'Hoje',consultores:'Consultores',lojas:'Lojas',entender:'Entender',uso:'Uso'};
+const ABAS_TXT={hoje:'Hoje',hojecons:'Hoje · Consultor',consultores:'Consultores',lojas:'Lojas',entender:'Entender',uso:'Uso',acoes:'Ações dos gestores',ranking:'Ranking'};
 function filtroTxt(a){
  const l=a.loja_id&&lojaById(a.loja_id);
  return l?`${l.nome}${a.aba==='lojas'&&!a.gvo?' (loja aberta)':''}`:a.gvo?`GVO ${a.gvo}`:a.praca?`Praça ${a.praca}`:a.regional?a.regional:'Todas as lojas';
@@ -1306,50 +1324,80 @@ function vRanking(ls){
 function vUso(ls){
  if(!USO.dados&&!USO.erro){$('view').innerHTML='<section class="sec"><p class="mf">Carregando os acessos…</p></section>';carregarUso().then(()=>{if(S.tab==='uso')render()});return}
  if(!USO.dados){
-  $('view').innerHTML=`<section class="sec"><div class="card pad"><h2 style="font-size:18px">Os acessos ainda não estão disponíveis</h2><p class="mf">${USO.erro==='uso'?'O arquivo <code>uso.js</code> não foi publicado junto com o painel.':USO.erro==='script'?'O Apps Script da planilha ainda é a versão antiga. Republique o <code>apps-script/Codigo.gs</code> (Implantar &gt; Gerenciar implantações &gt; editar &gt; Nova versão) para começar a registrar e ler os acessos.':'Não foi possível falar com a planilha agora. Tente de novo em alguns minutos.'}</p></div></section>`;
+  $('view').innerHTML=`<section class="sec"><div class="card pad"><h2 style="font-size:18px">Os acessos ainda não estão disponíveis</h2><p class="mf">${USO.erro==='uso'?'O registro de acessos não foi publicado junto com o painel.':'Não foi possível ler os acessos agora. Tente de novo em alguns minutos.'}</p></div></section>`;
   return;
  }
  const hojeStr=dataLocal(new Date()),ids=new Set(ls.map(l=>l.id)),filtrado=S.reg||S.praca||S.gvo||S.loja;
  const acs=USO.dados;
- // pessoas do cadastro no filtro (quem tem loja no filtro) + quem acessou com outro nome
- const pessoas=(D.pessoas||[]).filter(p=>!filtrado||p.interno||p.lojas.some(x=>ids.has(x)));
- const nomes=new Set(pessoas.map(p=>p.nome));
- const outros=[...new Set(acs.map(a=>a.nome))].filter(n=>n&&!(D.pessoas||[]).some(p=>p.nome===n)).map(n=>({nome:n,papeis:[(acs.find(a=>a.nome===n)||{}).papel||'Outro'],lojas:[],outro:true}));
- const lista=[...pessoas,...(filtrado?[]:outros)];
- const ac=acoesMes();
- const rows=lista.map(p=>{
-  const a=acs.filter(x=>x.nome===p.nome),dias=new Set(a.map(x=>x.quando.slice(0,10))),ult=a.map(x=>x.quando).sort().pop()||'';
-  const lj=new Set(a.map(x=>x.loja_id).filter(Boolean)),ac_=ac.filter(x=>(x.autor||'').trim().toLowerCase()===p.nome.toLowerCase()).length;
-  return{p,n:a.length,dias:dias.size,hoje:dias.has(hojeStr),ult,mes:a.filter(x=>x.pagina==='mes').length,dia:a.filter(x=>x.pagina==='hoje').length,lojas:lj.size,acoes:ac_,disp:new Set(a.map(x=>x.dispositivo)).size};
- });
+ const pessoas=(D.pessoas||[]).filter(p=>!p.interno&&(!filtrado||p.lojas.some(x=>ids.has(x))));
+ const diasCorridos=Math.min(new Date().getDate(),DAYS);
+ const rows=pessoas.map(p=>{const a=acs.filter(x=>x.nome===p.nome),dias=new Set(a.map(x=>x.quando.slice(0,10)));
+  return{p,n:a.length,dias:dias.size,hoje:dias.has(hojeStr),ult:a.map(x=>x.quando).sort().pop()||''}});
  const [k,dir]=S.sort.uso;
  rows.sort((x,y)=>{const g=r=>k==='nome'?r.p.nome:k==='papel'?r.p.papeis[0]:k==='ult'?r.ult:r[k];const a=g(x),b=g(y);return(a>b?1:a<b?-1:0)*dir});
- // TIME IAF e nomes digitados aparecem na tabela, mas não contam como gestores nos indicadores
- const gest=rows.filter(r=>!r.p.outro&&!r.p.interno),hj=gest.filter(r=>r.hoje).length,mesN=gest.filter(r=>r.n>0).length,tot=gest.length;
- const totAc=acs.filter(a=>!filtrado||nomes.has(a.nome)).length;
- const diasCorridos=Math.min(new Date().getDate(),DAYS);
- const quando=s=>s?`${s.slice(8,10)}/${s.slice(5,7)} ${s.slice(11,16)}`:'—';
+ const hj=rows.filter(r=>r.hoje).length,mesN=rows.filter(r=>r.n>0).length,tot=rows.length,nunca=rows.filter(r=>!r.n).length;
+ const quando=s=>s?`${s.slice(8,10)}/${s.slice(5,7)} às ${s.slice(11,16)}`:'Nunca acessou';
+ const freq=r=>{const v=diasCorridos?r.dias/diasCorridos:0;return `<div class="atb"><div class="bar"><i style="width:${Math.min(100,v*100)}%;background:${v>=.6?'var(--primary)':v>0?'var(--warning)':'var(--destructive)'}"></i></div><div class="t"><span class="mf">${r.dias} de ${diasCorridos} dias</span></div></div>`};
+ const sel=S.usoNome?acs.filter(a=>a.nome===S.usoNome).sort((a,b)=>b.quando.localeCompare(a.quando)).slice(0,60):[];
+ const tela=a=>a.pagina==='beauty'?(a.aba||'Acompanhamento Diário'):a.pagina==='hoje'?'Acompanhamento do dia':'Painel do mês · '+(ABAS_TXT[a.aba]||a.aba);
  $('view').innerHTML=`<section class="sec">
-  <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
-   <div class="card kpi"><p class="lbl">Acessaram hoje</p><p class="val ${hj>=tot/2?'c-ok':'c-bad'}">${hj} de ${tot}</p><p class="kl">${pct(tot?hj/tot:0)} dos gestores${filtrado?' do filtro':''}</p></div>
-   <div class="card kpi"><p class="lbl">Acessaram no mês</p><p class="val">${mesN} de ${tot}</p><p class="kl">${tot-mesN} nunca abriram em ${MESES[MES]}</p></div>
-   <div class="card kpi"><p class="lbl">Acessos no mês</p><p class="val">${fx(totAc)}</p><p class="kl">painel do mês e acompanhamento do dia</p></div>
-   <div class="card kpi"><p class="lbl">Ações registradas</p><p class="val">${fx(rows.reduce((s,r)=>s+r.acoes,0))}</p><p class="kl">pelos gestores da lista, no mês</p></div>
+  <div class="gst">
+   <div class="card kpi"><p class="lbl">Acessaram hoje</p><p class="val ${hj>=tot/2?'c-ok':'c-bad'}">${hj} <small class="mf" style="font-size:15px">de ${tot}</small></p><p class="kl">${pct(tot?hj/tot:0)} dos gestores${filtrado?' do filtro':''}</p></div>
+   <div class="card kpi"><p class="lbl">Acessaram no mês</p><p class="val">${mesN} <small class="mf" style="font-size:15px">de ${tot}</small></p><p class="kl">${MESES[MES]}</p></div>
+   <div class="card kpi"><p class="lbl">Nunca acessaram</p><p class="val ${nunca?'c-bad':'c-ok'}">${nunca}</p><p class="kl">no mês</p></div>
   </div>
-  <div class="card"><div class="card-hd"><div><h2>Uso por gestor</h2><p>${filtrado?'Gestores com loja no filtro':'GVO, GCVO/GPVO e GRVO do cadastro'} · a pessoa se identifica na primeira visita · <button class="lk" data-uso="1">atualizar</button></p></div><span class="icchip t-accent">${ic('activity')}</span></div>
-  <div class="tw tall"><table><thead><tr>${sortTh('uso','nome','Gestor')}${sortTh('uso','papel','Papel')}${sortTh('uso','hoje','Hoje')}${sortTh('uso','ult','Último acesso')}${sortTh('uso','dias','Dias com acesso','r')}${sortTh('uso','n','Acessos','r')}${sortTh('uso','mes','Painel do mês','r')}${sortTh('uso','dia','Acomp. do dia','r')}${sortTh('uso','lojas','Lojas filtradas','r')}${sortTh('uso','acoes','Ações','r')}</tr></thead><tbody>
-  ${rows.map(r=>`<tr class="click ${S.usoNome===r.p.nome?'sel':''}" data-usonome="${esc(r.p.nome)}"><td><p class="nm">${esc(r.p.nome)}</p><p class="sub">${r.p.outro?'nome digitado':r.p.interno?'time interno':`${r.p.lojas.length} loja${r.p.lojas.length===1?'':'s'} no painel`}</p></td>
-   <td>${esc(r.p.papeis.join(', '))}</td>
-   <td>${r.hoje?`<span class="pill p-ok">${ic('circle-check')}Acessou</span>`:'<span class="pill p-bad">Não acessou</span>'}</td>
-   <td class="tnum">${quando(r.ult)}</td>
-   <td class="r tnum"><b class="${r.dias>=diasCorridos*.6?'c-ok':r.dias>0?'c-warn':'c-bad'}">${r.dias}</b><span class="mf"> / ${diasCorridos}</span></td>
-   <td class="r tnum">${r.n}</td><td class="r tnum">${r.mes}</td><td class="r tnum">${r.dia}</td><td class="r tnum">${r.lojas}</td><td class="r tnum">${r.acoes}</td></tr>`).join('')}
+  <div class="card"><div class="card-hd"><div><h2>Uso por gestor</h2><p>${filtrado?'Gestores com loja no filtro':'GVO, Gerente de canal e GR'} · clique no nome para ver os acessos · <button class="lk" data-uso="1">atualizar</button></p></div><span class="icchip t-accent">${ic('activity')}</span></div>
+  <div class="tw tall"><table><thead><tr>${sortTh('uso','nome','Gestor')}${sortTh('uso','hoje','Hoje')}${sortTh('uso','ult','Último acesso')}${sortTh('uso','dias','Frequência no mês')}${sortTh('uso','n','Acessos','r')}</tr></thead><tbody>
+  ${rows.map(r=>`<tr class="click ${S.usoNome===r.p.nome?'sel':''}" data-usonome="${esc(r.p.nome)}"><td><p class="nm">${esc(r.p.nome)}</p><p class="sub">${esc(r.p.papeis.join(', '))}</p></td>
+   <td>${r.hoje?`<span class="pill p-ok">${ic('circle-check')}Acessou</span>`:'<span class="pill p-bad">Ainda não</span>'}</td>
+   <td class="tnum ${r.ult?'':'mf'}">${quando(r.ult)}</td><td>${freq(r)}</td><td class="r tnum"><b>${r.n}</b></td></tr>`).join('')||'<tr><td colspan="5" class="mf">Sem gestores neste filtro.</td></tr>'}
   </tbody></table></div></div>
-  ${usoDetalhe(acs.filter(a=>!filtrado||nomes.has(a.nome)||!(D.pessoas||[]).some(p=>p.nome===a.nome)))}
-  <p class="mf" style="font-size:12px">Identificação declarada: cada pessoa escolhe o próprio nome na primeira visita (fica salvo no navegador). Acessos do computador local (testes) não contam.</p>
+  ${S.usoNome?`<div class="card"><div class="card-hd"><div><h2>Acessos de ${esc(S.usoNome)}</h2><p>${sel.length} mais recentes · <button class="lk" data-usonome="${esc(S.usoNome)}">fechar</button></p></div></div>
+   <div class="tw"><table><thead><tr><th>Quando</th><th>Tela</th><th>Filtro</th></tr></thead><tbody>${sel.map(a=>`<tr><td class="tnum">${quando(a.quando)}</td><td>${esc(tela(a))}</td><td class="mf">${esc(filtroTxt(a))}</td></tr>`).join('')||'<tr><td colspan="3" class="mf">Sem acessos no mês.</td></tr>'}</tbody></table></div></div>`:''}
  </section>`;
 }
-
+/* ================= Ações dos gestores: quem registrou o quê, em quais lojas e com que resultado ================= */
+function vAcoes(ls){
+ const ids=new Set(ls.map(l=>l.id)),filtrado=S.reg||S.praca||S.gvo||S.loja;
+ const ac=acoesMes().filter(x=>ids.has(x.loja));
+ const norm=t=>String(t||'').trim().toLowerCase();
+ const pessoas=(D.pessoas||[]).filter(p=>!p.interno&&(!filtrado||p.lojas.some(x=>ids.has(x))));
+ const nomes=new Map(pessoas.map(p=>[norm(p.nome),p]));
+ const g={};pessoas.forEach(p=>{g[norm(p.nome)]={nome:p.nome,papel:p.papeis.join(', '),lojasP:p.lojas.filter(x=>ids.has(x)).length,ac:[]}});
+ ac.forEach(x=>{const k=norm(x.autor)||'(sem autor)';(g[k]=g[k]||{nome:x.autor||'Sem autor',papel:'',lojasP:0,ac:[],fora:true}).ac.push(x)});
+ const res=x=>{const a=avaliarAcao(x);return !a?'esp':a.wait?'esp':a.semBase||a.semVenda?'sem':a.ver==='melhorou'?'ok':a.ver==='piorou'?'bad':'neu'};
+ const rows=Object.values(g).map(r=>{const c={ok:0,bad:0,neu:0,esp:0,sem:0};r.ac.forEach(x=>c[res(x)]++);
+  const tipos={};r.ac.forEach(x=>{tipos[x.tipo]=(tipos[x.tipo]||0)+1});
+  return{...r,n:r.ac.length,lojas:new Set(r.ac.map(x=>x.loja)).size,ult:Math.max(0,...r.ac.map(x=>x.dia)),c,tipos:Object.entries(tipos).sort((a,b)=>b[1]-a[1]).slice(0,2)}})
+  .sort((a,b)=>b.n-a.n||a.nome.localeCompare(b.nome,'pt-BR'));
+ const comAc=rows.filter(r=>r.n&&!r.fora).length,lojasCom=new Set(ac.map(x=>x.loja)).size;
+ const tot={ok:0,bad:0,neu:0,esp:0};rows.forEach(r=>{for(const k in tot)tot[k]+=r.c[k]});
+ const av=tot.ok+tot.bad+tot.neu;
+ const sel=S.acGest?rows.find(r=>r.nome===S.acGest):null;
+ const pil=k=>k==='ok'?'<span class="pill p-ok">Deu certo</span>':k==='bad'?'<span class="pill p-bad">Não deu certo</span>':k==='neu'?'<span class="pill">Neutro</span>':k==='sem'?'<span class="pill">Sem venda para medir</span>':'<span class="pill p-warn">Aguardando</span>';
+ $('view').innerHTML=`<section class="sec">
+  <div class="gst">
+   <div class="card kpi"><p class="lbl">Ações registradas</p><p class="val">${fx(ac.length)}</p><p class="kl">em ${MESES[MES]}${filtrado?', no filtro':''}</p></div>
+   <div class="card kpi"><p class="lbl">Gestores que registraram</p><p class="val ${comAc>=pessoas.length/2?'c-ok':'c-bad'}">${comAc} <small class="mf" style="font-size:15px">de ${pessoas.length}</small></p><p class="kl">${pessoas.length-comAc} sem nenhuma ação no mês</p></div>
+   <div class="card kpi"><p class="lbl">Lojas com ação</p><p class="val">${lojasCom} <small class="mf" style="font-size:15px">de ${ls.length}</small></p><p class="kl">${ls.length-lojasCom} lojas sem ação</p></div>
+   <div class="card kpi"><p class="lbl">Deram certo</p><p class="val ${av&&tot.ok/av>=.5?'c-ok':''}">${av?pct(tot.ok/av):'—'}</p><p class="kl">${tot.ok} de ${av} avaliadas · ${tot.esp} aguardando</p></div>
+  </div>
+  <div class="card"><div class="card-hd"><div><h2>Ações por gestor</h2><p>Quem registrou, em quantas lojas e com que resultado · clique no gestor para ver as ações</p></div><span class="icchip t-primary">${ic('clipboard-list')}</span></div>
+  <div class="tw tall"><table><thead><tr><th>Gestor</th><th class="r">Ações</th><th class="r">Lojas com ação</th><th>Última</th><th>Resultado</th><th>Mais usadas</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr class="click ${S.acGest===r.nome?'sel':''}" data-acgest="${esc(r.nome)}"><td><p class="nm">${esc(r.nome)}</p><p class="sub">${r.fora?'fora do cadastro de gestores':esc(r.papel)}</p></td>
+   <td class="r tnum">${r.n?`<b>${r.n}</b>`:'<span class="pill p-bad">Nenhuma</span>'}</td>
+   <td class="r tnum">${r.n?`${r.lojas}${r.lojasP?`<span class="mf"> de ${r.lojasP}</span>`:''}`:'<span class="mf">—</span>'}</td>
+   <td class="tnum">${r.ult?dd(r.ult):'<span class="mf">—</span>'}</td>
+   <td><div class="ibs">${r.c.ok?`<span class="ib ok">${r.c.ok} certo</span>`:''}${r.c.neu?`<span class="ib wn">${r.c.neu} neutro</span>`:''}${r.c.bad?`<span class="ib bd">${r.c.bad} não</span>`:''}${r.c.esp?`<span class="ib">${r.c.esp} aguardando</span>`:''}${r.n?'':'<span class="mf">—</span>'}</div></td>
+   <td class="mf" style="font-size:12px">${r.tipos.map(([t,n])=>`${esc(t)} (${n})`).join(' · ')||'—'}</td></tr>`).join('')}
+  </tbody></table></div></div>
+  ${sel?`<div class="card"><div class="card-hd"><div><h2>Ações de ${esc(sel.nome)}</h2><p>${sel.n} ação${sel.n===1?'':'ões'} em ${MESES[MES]} · <button class="lk" data-acgest="${esc(sel.nome)}">fechar</button></p></div></div>
+   <div class="tw"><table><thead><tr><th>Dia</th><th>Loja</th><th>Ação</th><th>O que foi feito</th><th>Resultado</th></tr></thead><tbody>
+   ${[...sel.ac].sort((a,b)=>b.dia-a.dia||b.id-a.id).map(x=>{const l=lojaById(x.loja);return `<tr class="click" data-foco="${esc(x.loja)}"><td class="tnum"><span class="dchip">${dd(x.dia)}</span></td><td><p class="nm">${esc(l?l.nome:x.loja)}</p>${x.cons?`<p class="sub">${esc(consById(x.cons)?.nome||'')}</p>`:''}</td>
+    <td>${ic(TIPOS[x.tipo]||'circle-dot')} ${esc(x.tipo)}</td><td style="white-space:normal;min-width:220px;font-size:13px">${esc(x.desc||'—')}</td><td>${pil(res(x))}</td></tr>`}).join('')||'<tr><td colspan="5" class="mf">Nenhuma ação registrada no mês.</td></tr>'}
+   </tbody></table></div></div>`:''}
+ </section>`;
+}
 // a loja já tem ação registrada hoje (por qualquer pessoa: vem da planilha)
 function feita(t){return acoesMes().some(x=>x.dia===TODAY&&x.loja===t.loja.id)}
 function sortTh(tbl,k,l,r=''){const[ak,dir]=S.sort[tbl],on=ak===k;return `<th class="s ${r} ${on?'on':''}" data-sort="${tbl}:${k}"><span class="si">${l}${ic(on?(dir>0?'chevron-up':'chevron-down'):'chevrons-up-down')}</span></th>`}
@@ -1840,27 +1888,34 @@ function vHojeCons(ls){
 
 /* ================= Lojas ================= */
 function vLojas(ls){
- const rows=[...ls].sort(sorter('lojas',(l,k)=>k==='nome'?l.nome:M[l.id][k]));
+ const est=l=>{const m=M[l.id];return m.atP>=1?'ok':m.atP>=.92?'wn':'bd'};
+ const n={ok:ls.filter(l=>est(l)==='ok').length,wn:ls.filter(l=>est(l)==='wn').length,bd:ls.filter(l=>est(l)==='bd').length};
+ const semAc=ls.filter(l=>!acoesMes().some(x=>x.loja===l.id)&&M[l.id].atP<1);
+ const F_={todas:ls,bd:ls.filter(l=>est(l)==='bd'),wn:ls.filter(l=>est(l)==='wn'),ok:ls.filter(l=>est(l)==='ok'),semac:semAc}[S.lojF]||ls;
+ const rows=[...F_].sort(sorter('lojas',(l,k)=>k==='nome'?l.nome:M[l.id][k]));
+ const corAt=v=>v>=1?'var(--primary)':v>=.92?'var(--warning)':'var(--destructive)';
+ const ib=(lbl,v,cl,tip)=>`<span class="ib ${cl}" title="${esc(tip)}">${lbl} ${v}</span>`;
  $('view').innerHTML=`<section class="sec">
-  <div class="card"><div class="card-hd"><div><h2>Lojas</h2><p>${ls.length} lojas · ${perTxt()}</p></div><span class="icchip t-accent">${ic('store')}</span></div>
-  <div class="tw tall"><table><thead><tr>${sortTh('lojas','nome','Loja')}${sortTh('lojas','atP','% meta')}${sortTh('lojas','yoy','vs '+AAtxt(),'r')}${sortTh('lojas','hoje','Meta hoje','r')}${sortTh('lojas','dBM','BM / alvo','r')}${sortTh('lojas','dIpb','IPB / alvo','r')}${sortTh('lojas','pb1','%B1','r')}${sortTh('lojas','perdaBTBP','BT / BP','r')}<th>Maior perda</th><th>Maior oportunidade</th><th>Ação</th></tr></thead><tbody>
-  ${rows.map(l=>{const m=M[l.id],dt=maiorDet(m),ua=acoesMes().filter(x=>x.loja===l.id).sort((a,b)=>b.dia-a.dia)[0];
-   return `<tr class="click ${l.id===S.foco?'sel':''}" data-foco="${l.id}" tabindex="0"><td><p class="nm">${esc(l.nome)}</p><p class="sub">${esc(l.gestor)}</p></td>
-   <td><div class="minibar"><span class="b"><i style="width:${Math.min(100,m.atP*80)}%;background:${m.atP>=1?'var(--primary)':m.atP>=.92?'var(--warning)':'var(--destructive)'}"></i></span><b class="tnum">${pct(m.atP)}</b></div></td>
-   <td class="r tnum">${m.aa.ok?`<b class="${m.aa.d.rec>=0?'c-ok':'c-bad'}">${pct(m.aa.d.rec,1,true)}</b><p class="sub">${yoySelos(m.aa)}</p>`:'<span class="mf">loja nova</span>'}</td>
-   <td class="r tnum"><b>${kbrl(m.hoje)}</b><p class="sub">${fx(alvosHoje(m).b)} boletos${m.recup>0?` · +${kbrl(m.recup)} gap`:''}</p></td>
-   <td class="r tnum"><b class="${m.bm>=m.bmAlvoV?'c-ok':m.bm>=m.bmAlvoV*.97?'c-warn':'c-bad'}">${brl(m.bm)}</b><p class="sub">alvo ${brl(m.bmAlvoV)}</p></td>
-   <td class="r tnum"><b class="${m.ipb>=m.ipbAlvo?'c-ok':m.ipb>=m.ipbAlvo*.97?'c-warn':'c-bad'}">${fx(m.ipb,2)}</b><p class="sub">alvo ${fx(m.ipbAlvo,2)}</p></td>
-   <td class="r tnum">${m.b1c?`<b class="${m.b1c.gap<=.01?'c-ok':m.b1c.gap<=.05?'c-warn':'c-bad'}">${pct(m.pb1)}</b><p class="sub">melhor ${pct(m.b1c.best.v)}</p>`:`<b>${pct(m.pb1)}</b>`}</td>
-   <td class="r tnum"><b class="${m.pBT>=F.bt?'c-ok':'c-bad'}">${pct(m.pBT)}</b> / <b class="${m.pBP>=F.bp?'c-ok':'c-bad'}">${pct(m.pBP)}</b></td>
-   <td>${dt?`<span class="pill p-bad">${DN[dt]} ${kbrl(m[IMPK[dt]])}</span>`:'<span class="pill p-ok">Sem detrator</span>'}</td>
-   <td>${(()=>{const p=praticaPara(m);return p?`<b>${PRAT[p.k].n}: ${pctP(p.v)} → ${pctP(p.alvo)}</b><p class="sub">+${kbrl(p.ganho)} · ${p.meta?'meta da rede':`ex.: ${esc(p.ref.loja.nome)} ${pctP(p.ref.v)}`}</p>`:'<span class="mf">—</span>'})()}</td>
-   <td>${ua?`<span class="dchip">${dd(ua.dia)}</span> ${avalPill(avaliarAcao(ua))}`:m.proj<.96?'<span class="pill p-warn">Sem ação</span>':'<span class="mf">—</span>'}</td></tr>`}).join('')}
-  </tbody></table></div></div>
-  ${focoHTML()}</section>`;
- const la=acoesMes().filter(x=>x.loja===S.foco);
- if(S.chart==='acum')drawChart(M[S.foco],la,'chartFoco');else drawDaily(M[S.foco],la,acaoSel(S.foco),'chartFoco');
+  <div class="card"><div class="card-hd" style="flex-wrap:wrap;gap:12px"><div><h2>Lojas</h2><p>${perTxt()} · clique numa loja para ver o gráfico, as ações e a comparação com o cluster</p></div>
+   <div class="lseg">${[['todas','Todas',ls.length],['bd','Abaixo de 92%',n.bd],['wn','92% a 99%',n.wn],['ok','Na meta',n.ok],['semac','Abaixo sem ação',semAc.length]].map(([k,t,c])=>`<button class="${(S.lojF||'todas')===k?'on':''}" data-lojf="${k}">${t}<b>${c}</b></button>`).join('')}</div></div>
+  <div class="tw tall"><table><thead><tr>${sortTh('lojas','nome','Loja')}${sortTh('lojas','atP','Atingimento no ritmo')}${sortTh('lojas','hoje','Meta de hoje','r')}<th>Indicadores</th><th>Onde agir</th><th>Ação no mês</th></tr></thead><tbody>
+  ${rows.map(l=>{const m=M[l.id],dt=maiorDet(m),ua=acoesMes().filter(x=>x.loja===l.id).sort((a,b)=>b.dia-a.dia)[0],p=praticaPara(m);
+   const ibs=[ib('BM',brl(m.bm),m.bm>=m.bmAlvoV?'ok':m.bm>=m.bmAlvoV*.97?'wn':'bd',`Boleto médio ${brl(m.bm)} · alvo ${brl(m.bmAlvoV)}`),
+    ib('IPB',fx(m.ipb,2),m.ipb>=m.ipbAlvo?'ok':m.ipb>=m.ipbAlvo*.97?'wn':'bd',`Itens por boleto ${fx(m.ipb,2)} · alvo ${fx(m.ipbAlvo,2)}`),
+    ib('B1',pct(m.pb1),!m.b1c||m.b1c.gap<=.01?'ok':m.b1c.gap<=.05?'wn':'bd',`% de boletos com 1 item${m.b1c?` · melhor do cluster ${pct(m.b1c.best.v)}`:''}`),
+    ib('BT',pct(m.pBT),m.pBT>=F.bt?'ok':'bd',`Boleto Turbinado · meta ${pct(F.bt)}`),ib('BP',pct(m.pBP),m.pBP>=F.bp?'ok':'bd',`Boleto Promocional · meta ${pct(F.bp)}`)].join('');
+   return `<tr class="click ${l.id===S.foco?'sel':''}" data-foco="${l.id}" tabindex="0"><td><p class="nm">${esc(l.nome)}</p><p class="sub">${esc(l.gestor)} · ${esc(l.praca)}</p></td>
+   <td><div class="atb"><div class="t"><strong class="tnum" style="color:${corAt(m.atP)}">${pct(m.atP)}</strong>${m.aa.ok?`<span class="sub ${m.aa.d.rec>=0?'c-ok':'c-bad'}">${pct(m.aa.d.rec,1,true)} vs ${AAtxt()}</span>`:''}</div><div class="bar"><i style="width:${Math.min(100,m.atP*80)}%;background:${corAt(m.atP)}"></i><b style="left:80%"></b></div></div></td>
+   <td class="r tnum"><b>${kbrl(m.hoje)}</b><p class="sub">${fx(alvosHoje(m).b)} boletos</p></td>
+   <td><div class="ibs">${ibs}</div></td>
+   <td style="white-space:normal;min-width:180px">${dt?`<p><span class="pill p-bad">${DN[dt]}</span> <span class="sub">perda ${kbrl(m[IMPK[dt]])}</span></p>`:''}${p?`<p class="sub" style="margin-top:4px">${PRAT[p.k].n}: ${pctP(p.v)} → ${pctP(p.alvo)} (+${kbrl(p.ganho)})</p>`:dt?'':'<span class="pill p-ok">Sem detrator</span>'}</td>
+   <td>${ua?`<span class="dchip">${dd(ua.dia)}</span> ${avalPill(avaliarAcao(ua))}`:m.atP<1?'<span class="pill p-warn">Sem ação</span>':'<span class="mf">—</span>'}</td></tr>`}).join('')||'<tr><td colspan="6" class="mf">Nenhuma loja neste grupo.</td></tr>'}
+  </tbody></table></div>
+  <div class="legend" style="padding:10px 20px 16px"><span>Atingimento no ritmo: realizado ÷ o que deveria estar até a véspera (traço = 100%)</span><span><span class="ib ok">verde</span> no alvo</span><span><span class="ib wn">amarelo</span> perto</span><span><span class="ib bd">vermelho</span> abaixo</span></div></div>
+  ${S.foco&&ids_(ls).has(S.foco)?focoHTML():''}</section>`;
+ if(S.foco&&ids_(ls).has(S.foco)){const la=acoesMes().filter(x=>x.loja===S.foco);if(S.chart==='acum')drawChart(M[S.foco],la,'chartFoco');else drawDaily(M[S.foco],la,acaoSel(S.foco),'chartFoco')}
 }
+const ids_=ls=>new Set(ls.map(l=>l.id));
 function focoHTML(){
  const l=lojaById(S.foco),m=M[l.id],[c,s]=st(m),la=acoesMes().filter(x=>x.loja===l.id).sort((a,b)=>b.dia-a.dia),sel=acaoSel(l.id);
  return `<div class="focus" id="foco">
@@ -2272,10 +2327,12 @@ $('fDias').addEventListener('click',e=>{
 });
 function irFoco(id){if(S.foco!==id)S.acSel=null;S.foco=id;S.tab='lojas';render();requestAnimationFrame(()=>$('foco')?.scrollIntoView({behavior:'smooth',block:'start'}))}
 document.addEventListener('click',e=>{
- const t=e.target.closest('[data-tab],[data-reg],[data-foco],[data-del],[data-sort],[data-novo],[data-drill],[data-verc],[data-chart],[data-acsel],[data-pfil],[data-creg],[data-dec],[data-gvo],[data-uso],[data-usonome],[data-constodos],[data-constl]');if(!t)return;
+ const t=e.target.closest('[data-tab],[data-reg],[data-foco],[data-del],[data-sort],[data-novo],[data-drill],[data-verc],[data-chart],[data-acsel],[data-pfil],[data-creg],[data-dec],[data-gvo],[data-uso],[data-usonome],[data-constodos],[data-constl],[data-lojf],[data-acgest]');if(!t)return;
  const d=t.dataset;
  if(d.constl){const l=lojaById(d.constl);S.reg=l.regional;S.praca=l.praca;S.gvo=l.gestor;S.loja=l.id;S.cons='';S.foco=l.id;fillFiltros();lembrarFiltro();render();$('view').scrollIntoView({behavior:'smooth',block:'start'});return}
  if(d.constodos){S.consTodos=true;render();return}
+ if(d.lojf){S.lojF=d.lojf;render();return}
+ if(d.acgest!=null){S.acGest=S.acGest===d.acgest?'':d.acgest;render();return}
  if(d.uso){carregarUso(true).then(render);return}
  if(d.usonome!=null){S.usoNome=S.usoNome===d.usonome?'':d.usonome;render();return}
  if(d.dec!=null){const x=DEC[+d.dec];if(!x)return;const cm=comoDecisao(x);abrir({loja:x.loja,g:x.g,meta:x.meta.replace(/^Meta: /,''),acao:cm.tipo});
@@ -2287,7 +2344,7 @@ document.addEventListener('click',e=>{
  if(d.creg){const c=consById(d.creg),p=perfil(c),P=PERFIS[p.k];abrir(null,c.loja,c.id);$('dTipo').value=P.acao;$('dDesc').value=P.passos(c,p)[0].replace(/<[^>]+>/g,'')+(alav(p.k)?` · ${alav(p.k).acao}`:'');$('dCtx').innerHTML=`<b>Perfil:</b> ${P.n} · ${esc(c.nome)} · ${esc(lojaById(c.loja).nome)}`;return}
  if(d.acsel){S.acSel=+d.acsel;S.chart='dia';render();return}
  if(d.drill!=null){S.loja=d.drill;S.foco=S.loja||null;fillFiltros();lembrarFiltro();render();$('view').scrollIntoView({behavior:'smooth',block:'start'});return}
- if(d.tab){S.tab=d.tab;render();return}
+ if(d.tab){S.tab=d.tab;render();if(t.classList.contains('hbtn'))$('view').scrollIntoView({behavior:'smooth',block:'start'});return}
  if(d.reg!=null){const t=FIRED[+d.reg];abrir(t);const x=alav(t.g);if(x){if(TIPOS[x.tipo])$('dTipo').value=x.tipo;$('dDesc').value=`${x.acao}: ${x.detalhe||''}`}return}
  if(d.novo){abrir(null,d.novo);return}
  if(d.del){removerAcao(+d.del);render();return}
