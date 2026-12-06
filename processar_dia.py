@@ -67,13 +67,19 @@ def uniforme(abre, fecha):
 def metas_varejo(ini, fim, centros):
     m = p.ler_metas(ini.year)
     m = m[(m["data"] >= ini) & (m["data"] <= fim)]
+    forma, arq_f = p.diarizacao_do_mes(ini, "Canal Loja")   # formato dos dias do mês, se houver (mesma regra do painel do mês)
+    lojas_forma = set()
+    if forma is not None:
+        lojas_forma = set(forma["loja"])
+        m = pd.concat([m[~m["loja"].isin(lojas_forma)], forma], ignore_index=True)
+        print(f"  Formato dos dias do Varejo: {arq_f.name} ({len(lojas_forma)} lojas)")
     meta_mes, info, arq = p.ler_meta_mensal(ini.month)
     if meta_mes is not None:
         m = p.diarizar(m, meta_mes, info)
         print(f"  Metas Varejo: {arq.name} (R$ {meta_mes.sum():,.0f}), diarizadas pelo formato de {p.ARQ_METAS.name}")
     else:
         print(f"  Metas Varejo: {p.ARQ_METAS.name} (R$ {m['meta'].sum():,.0f})")
-    return p.sem_domingo(m, centros)
+    return p.sem_domingo(m, centros, lojas_forma)
 
 
 ARQ_DIARIZACAO_VD = p.BASE / "Metas" / "Diarização_VD.xlsx"
@@ -91,6 +97,10 @@ def metas_vd(ini, fim):
     finally:
         p.ARQ_METAS = orig
     m = m[(m["data"] >= ini) & (m["data"] <= fim)]
+    forma, arq_f = p.diarizacao_do_mes(ini, "Canal VD")   # formato dos dias do VD no mês, se houver
+    if forma is not None:
+        m = pd.concat([m[~m["loja"].isin(set(forma["loja"]))], forma], ignore_index=True)
+        print(f"  Formato dos dias do VD: {arq_f.name} ({forma['loja'].nunique()} ERs)")
     arqs = [a for a in p.PASTA_METAS.glob("*.xlsx") if not a.name.startswith("~$")
             and p.MESES_PT[ini.month - 1] in a.name.upper() and "VD" in a.name.upper()]
     mensal = None
