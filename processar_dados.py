@@ -366,6 +366,28 @@ def ligar_por_nome(meta_cons, vendas):
     return meta_cons, faltam
 
 
+def diarizacao_do_mes(ini, canal):
+    """Diarização própria do mês, se houver em Metas/ um arquivo com "DIARIZA" e o nome do mês (ex.: "Diarização Dezembro 2026.xlsx"),
+    no formato longo: Data, Canal ("Canal Loja" ou "Canal VD"), BCPS, Loja, Meta_Dia. Só o peso de cada dia de cada PDV é usado
+    (meta do dia ÷ meta do mês do PDV); o valor do mês vem da meta mensal por PDV. Devolve (loja, data, meta, loja_nome) e o arquivo."""
+    mes = normalizar(MESES_PT[ini.month - 1])
+    arqs = [a for a in PASTA_METAS.glob("*.xlsx") if not a.name.startswith("~$")
+            and "DIARIZA" in normalizar(a.name) and mes in normalizar(a.name)]
+    if not arqs:
+        return None, None
+    arq = max(arqs, key=lambda a: a.stat().st_mtime)
+    d = ler_excel(arq)
+    d = d[d["Canal"].astype(str).map(normalizar) == normalizar(canal)].copy()
+    d["data"] = pd.to_datetime(d["Data"], errors="coerce")
+    d = d[(d["data"].dt.year == ini.year) & (d["data"].dt.month == ini.month)]
+    if d.empty:
+        return None, None
+    d["loja"] = d["BCPS"].map(cod_loja)
+    d["meta"] = pd.to_numeric(d["Meta_Dia"], errors="coerce").fillna(0)
+    d = d.groupby(["loja", "data"], as_index=False).agg(meta=("meta", "sum"), loja_nome=("Loja", "first"))
+    return d[["loja", "data", "meta", "loja_nome"]], arq
+
+
 def diarizar(diaria: pd.DataFrame, mensal: pd.Series, info: pd.DataFrame) -> pd.DataFrame:
     """Distribui a meta mensal nova pelos dias com o mesmo formato da meta diarizada.
 
@@ -402,9 +424,10 @@ CLUSTERS_SEM_DOMINGO = {"RUA", "GALERIA"}
 LOJAS_ABREM_DOMINGO: set = set()
 
 
-def sem_domingo(metas: pd.DataFrame, centros: pd.DataFrame) -> pd.DataFrame:
+def sem_domingo(metas: pd.DataFrame, centros: pd.DataFrame, excluir=frozenset()) -> pd.DataFrame:
+    """excluir: lojas cuja diarização do mês já define o domingo (não mexe nelas)."""
     clu = centros["CLUSTER"].astype(str).str.strip().str.upper() if "CLUSTER" in centros.columns else pd.Series(dtype=str)
-    lojas = set(clu[clu.isin(CLUSTERS_SEM_DOMINGO)].index) - LOJAS_ABREM_DOMINGO
+    lojas = set(clu[clu.isin(CLUSTERS_SEM_DOMINGO)].index) - LOJAS_ABREM_DOMINGO - set(excluir)
     m = metas.copy()
     alvo = m["loja"].isin(lojas)
     domingo = alvo & (pd.to_datetime(m["data"]).dt.weekday == 6)
@@ -587,6 +610,13 @@ def main(alvo=None, saida_arq=None):
     print("Lendo metas e cadastro...")
     metas = ler_metas(ontem.year)
     metas = metas[(metas["data"] >= ini_mes) & (metas["data"] <= ini_mes + pd.offsets.MonthEnd(0))]
+    # diarização própria do mês (só o formato de cada dia por loja) no lugar da Metas_Canal_Loja, para as lojas que ela tem
+    forma, arq_forma = diarizacao_do_mes(ini_mes, "Canal Loja")
+    lojas_forma = set()
+    if forma is not None:
+        lojas_forma = set(forma["loja"])
+        metas = pd.concat([metas[~metas["loja"].isin(lojas_forma)], forma], ignore_index=True)
+        print(f"  Formato dos dias: {arq_forma.name} ({len(lojas_forma)} lojas); as demais pela {ARQ_METAS.name}")
     mensal = ler_meta_mensal(ini_mes.month)
     if mensal[0] is not None:
         meta_mes, info_mes, arq_mes = mensal
@@ -595,7 +625,7 @@ def main(alvo=None, saida_arq=None):
         print(f"  Metas: {arq_mes.name} (R$ {meta_mes.sum():,.0f}), diarizadas pelo formato de {ARQ_METAS.name}"
               + (f"; pela praça: {', '.join(sem_forma)}" if sem_forma else ""))
     centros = ler_centros()
-    metas = sem_domingo(metas, centros)
+    metas = sem_domingo(metas, centros, lojas_forma)
     meta_cons, arq_mc = ler_meta_consultores(ini_mes.month)
     meta_cons, sem_nome = ligar_por_nome(meta_cons, vendas)
     if meta_cons is not None:
