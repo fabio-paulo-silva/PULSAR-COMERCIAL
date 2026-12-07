@@ -87,6 +87,11 @@ def pronto(sig, ler=assinatura):
 def publicar(resumo, arquivos=None, titulo="Acompanhamento Diário: atualização automática"):
     """Grava os arquivos (padrão: DADOS) como um commit em main e develop sem trocar de branch."""
     arquivos = arquivos or [DADOS]
+    # trava do git esquecida (processo interrompido, ex.: computador suspenso no meio): apaga se tiver mais de 10 min
+    trava = BASE / ".git" / "index.lock"
+    if trava.exists() and time.time() - trava.stat().st_mtime > 600:
+        trava.unlink(missing_ok=True)
+        log("Trava antiga do git (index.lock) removida.")
     blobs = {a: git("hash-object", "-w", a) for a in arquivos}
     msg = f"{titulo} ({resumo})\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     atual = git("branch", "--show-current")
@@ -112,14 +117,19 @@ def publicar(resumo, arquivos=None, titulo="Acompanhamento Diário: atualizaçã
         commit = git("commit-tree", arvore, "-p", b, "-m", msg)
         git("update-ref", f"refs/heads/{b}", commit)
         if b == atual:
-            git("reset", "-q", "--", *novos)  # deixa o índice da branch aberta em dia com o commit novo
+            try:
+                git("reset", "-q", "--", *novos)  # deixa o índice da branch aberta em dia com o commit novo
+            except RuntimeError as e:  # não impede a publicação
+                log(f"Aviso: índice local não atualizado ({str(e).splitlines()[0][:120]})")
         mudou = True
-    if not mudou:
+    # envia sempre: também manda commits que ficaram sem enviar numa rodada anterior (sem internet, trava etc.)
+    pendente = any(git("rev-list", "--count", f"origin/{b}..{b}") != "0" for b in BRANCHES)
+    if not mudou and not pendente:
         log("Dados iguais aos já publicados; nada a enviar.")
         return
     for b in BRANCHES:  # uma de cada vez
         git("push", "-q", "origin", b)
-    log(f"Publicado nas branches {' e '.join(BRANCHES)}: {resumo}")
+    log(f"Publicado nas branches {' e '.join(BRANCHES)}: {resumo}" + ("" if mudou else " (commits pendentes)"))
 
 
 # ---------------------------------------------------------------- painel do mês (fechamento D-1)
