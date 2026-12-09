@@ -172,6 +172,53 @@ def varejo_do_painel(ini, dias_arquivo):
     return pd.DataFrame(fr, columns=["id", "dia", "hm", "valor", "bol", "it", "b1"]), P.get("ontem")
 
 
+def consultores_mes(ini, dias_mes):
+    """Meta e realizado por consultor e dia (Varejo). Meta: a diarizada do painel do mês (data/pulsar_AAAA-MM.json, mesma
+    regra: meta do mês do consultor no formato da loja). Realizado: o arquivo de cupons do dia (REALIZADOS/VAREJO ou
+    Dados/Hoje; o mais novo de cada dia), com as regras do painel do mês; dia sem arquivo usa o fechamento do painel."""
+    arq = p.BASE / "data" / f"pulsar_{ini:%Y-%m}.json"
+    if not arq.exists():
+        return None
+    P = json.loads(arq.read_text(encoding="utf-8"))
+    ontem = P.get("ontem") or ""
+    por_dia = {}
+    for a in pb.arquivos_varejo():            # em ordem de gravação: vale o último arquivo de cada dia
+        g = p.agregar_arquivo(a)
+        g = g.assign(dia=g["data"].dt.strftime("%Y-%m-%d"))
+        for d, gg in g.groupby("dia"):
+            if d in dias_mes:
+                por_dia[d] = gg
+    real, info = {}, {}
+    for d, gg in por_dia.items():
+        for r in gg.itertuples():
+            cod, _, nome = str(r.consultor).partition(" - ")
+            cod = cod.strip()
+            if cod in ("", "0") or "SEM CONSULTOR" in str(r.consultor).upper():
+                continue
+            i = f"{cod}@{r.loja}"
+            x = real.setdefault((i, d), [0.0, 0, 0])
+            x[0] += float(r.rec); x[1] += int(r.bol); x[2] += int(r.it)
+            info.setdefault(i, [p.nome_curto(nome or r.consultor), str(r.loja)])
+    linhas = []
+    for c in P.get("consultores", []):
+        info[c["id"]] = [c["nome"], c["loja"]]
+        meta, rec, bol, it = c.get("meta") or [], c.get("rec") or [], c.get("bol") or [], c.get("it") or []
+        for k, d in enumerate(dias_mes):
+            m = meta[k] if k < len(meta) else 0
+            if (c["id"], d) in real:
+                r, b, n = real.pop((c["id"], d))
+            elif d <= ontem and k < len(rec):
+                r, b, n = rec[k], bol[k] if k < len(bol) else 0, it[k] if k < len(it) else 0
+            else:
+                r = b = n = 0
+            if m or r:
+                linhas.append([c["id"], d, round(float(m), 2), round(float(r), 2), int(b), int(n)])
+    for (i, d), (r, b, n) in real.items():    # quem vendeu e ainda não está no painel do mês
+        if r:
+            linhas.append([i, d, 0.0, round(r, 2), b, n])
+    return {"info": info, "linhas": linhas}
+
+
 def hist_dados(ini):
     """Venda por loja, dia e hora dos arquivos do mês e do mês anterior em Dados/ (cache por arquivo)."""
     ant = (ini - pd.Timedelta(days=1))
@@ -337,7 +384,8 @@ def main(mes=None):
              "varejo": {"ate": av, "lojas": lv, "semMeta": sv, **pj["varejo"]},
              "vd": {"ate": ad, "lojas": ld, "semMeta": sd, "curva": uniforme(pb.VD_ABRE, pb.VD_FECHA), "abre": pb.VD_ABRE, "fecha": pb.VD_FECHA,
                     "det": pb.detalhe_vd(rd), **pj["vd"]},
-             "hub": {"ate": ah, "lojas": lh, "semMeta": [], "curva": uniforme(pb.VD_ABRE, pb.VD_FECHA)}, "avisos": pb.AVISOS}
+             "hub": {"ate": ah, "lojas": lh, "semMeta": [], "curva": uniforme(pb.VD_ABRE, pb.VD_FECHA)}, "avisos": pb.AVISOS,
+             "consultores": consultores_mes(ini, dias_mes)}
     texto = json.dumps(saida, ensure_ascii=False, separators=(",", ":"))
     arq_mes = ARQ_SAIDA.with_name(f"dia_{ini:%Y-%m}.json")
     arq_mes.write_text(texto, encoding="utf-8")

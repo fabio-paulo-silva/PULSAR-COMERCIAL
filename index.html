@@ -1206,7 +1206,7 @@ function avaliar(ls){
 }
 
 /* ================= Estado e escopo ================= */
-const S={lojF:'todas',acGest:'',reg:'',praca:'',gvo:'',loja:'',cons:'',tab:'hoje',pfil:'',chart:'dia',acSel:null,foco:null,sort:{lojas:['gapR',1],cons:['emJogo',-1],uso:['ult',1]},usoNome:''};
+const S={lojF:'todas',acGest:'',reg:'',praca:'',gvo:'',loja:'',cons:'',tab:'hoje',pfil:'',chart:'dia',acSel:null,foco:null,sort:{lojas:['gapR',1],cons:['emJogo',-1],uso:['ult',1],mc:['rit',1]},usoNome:''};
 let FIRED=[];
 const $=id=>document.getElementById(id);
 // Hierarquia dos filtros: Regional -> Praça -> GVO -> Loja -> Consultor
@@ -1259,10 +1259,10 @@ function render(){
     <div><span>BP necessário</span><b>${pct(F.bp)}</b><small>hoje ${pct(a.pBP)} · boletos ≥ R$ 120</small></div>
    </div></div>`;
  if(['entender','ranking'].includes(S.tab))S.tab='hoje';
- const TABS=[['hoje','Hoje · Lojas','zap'],['hojecons','Hoje · Consultor','user-check'],['consultores','Consultores','users'],['lojas','Lojas','store']];
+ const TABS=[['hoje','Hoje · Lojas','zap'],['hojecons','Hoje · Consultor','user-check'],['metacons','Meta · Consultor','target'],['consultores','Consultores','users'],['lojas','Lojas','store']];
  $('tabs').innerHTML=TABS.map(([id,l,i])=>`<button class="tab ${S.tab===id?'on':''}" data-tab="${id}">${ic(i)}<span>${l}</span></button>`).join('');
  document.querySelectorAll('.hbtn').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
- ({hoje:vHoje,hojecons:vHojeCons,ranking:vRanking,entender:vEntender,lojas:vLojas,consultores:vCons,uso:vUso,acoes:vAcoes})[S.tab](ls,cs,a);
+ ({hoje:vHoje,hojecons:vHojeCons,ranking:vRanking,entender:vEntender,lojas:vLojas,consultores:vCons,uso:vUso,acoes:vAcoes,metacons:vMetaCons})[S.tab](ls,cs,a);
  if(['hoje','lojas'].includes(S.tab))$('view').insertAdjacentHTML('beforeend',semMetaCard());
  icons();
  // registra o acesso (página do mês, aba e filtro); o uso.js não repete a mesma tela antes de 30 minutos
@@ -1280,7 +1280,7 @@ async function carregarUso(force){
 }
 const dataLocal=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 // Detalhe do uso: telas mais usadas e histórico dos últimos acessos (página, aba e filtro), com filtro por pessoa
-const ABAS_TXT={hoje:'Hoje',hojecons:'Hoje · Consultor',consultores:'Consultores',lojas:'Lojas',entender:'Entender',uso:'Uso',acoes:'Ações dos gestores',ranking:'Ranking'};
+const ABAS_TXT={hoje:'Hoje',hojecons:'Hoje · Consultor',metacons:'Meta · Consultor',consultores:'Consultores',lojas:'Lojas',entender:'Entender',uso:'Uso',acoes:'Ações dos gestores',ranking:'Ranking'};
 function filtroTxt(a){
  const l=a.loja_id&&lojaById(a.loja_id);
  return l?`${l.nome}${a.aba==='lojas'&&!a.gvo?' (loja aberta)':''}`:a.gvo?`GVO ${a.gvo}`:a.praca?`Praça ${a.praca}`:a.regional?a.regional:'Todas as lojas';
@@ -1886,6 +1886,38 @@ function vHojeCons(ls){
   <div class="plan-hd"><div><h2>O desafio de cada consultor hoje</h2><p>Meta própria diarizada como a loja + o gap dele · boletos pelo BM alvo da loja (até o maior BM do cluster) · IPB alvo da loja · BT e BP nas metas</p></div></div>
   <div class="acts3">${lst.slice(0,lim).map((d,i)=>consHojeCard(d,i+1)).join('')}</div>
   ${lst.length>lim?`<p class="mf" style="text-align:center"><button class="lk" data-constodos="1">Ver os ${lst.length} consultores</button> · ou filtre um GVO ou uma loja</p>`:''}
+ </section>`;
+}
+
+/* ================= Meta · Consultor: meta do dia e do mês de cada consultor ================= */
+// Meta própria do consultor diarizada no formato da loja. Mês: realizado até a véspera do dia escolhido ÷ meta do mês;
+// ritmo = realizado ÷ meta até a véspera; meta de hoje = meta do dia + gap ÷ dias que faltam (a mesma do Hoje · Consultor).
+function vMetaCons(ls){
+ const ids=new Set(ls.map(l=>l.id));
+ const rows=cons.filter(c=>c.meta&&naEscopo(c,ids)).map(c=>{const x=metaHojeCons(c);if(!x)return null;const l=lojaById(c.loja);
+  return{c,nome:c.nome,loja:l?l.nome:c.loja,gvo:l?l.gestor:'',mes:x.mes,dia:x.mh,hoje:x.hoje,rec:x.rec,ate:x.ate,at:x.mes?x.rec/x.mes:0,rit:x.ate?x.rec/x.ate:null,gap:x.rec-x.ate,
+   realDia:ehPassado()&&c._f&&c._f.rec?c._f.rec[REF-1]||0:null}}).filter(Boolean);
+ if(!rows.length){$('view').innerHTML=`<section class="sec"><div class="card pad"><h2 style="font-size:18px">Sem metas por consultor neste mês</h2><p class="mf">Salve a planilha de metas por consultor do mês e rode a atualização.</p></div></section>`;return}
+ rows.sort(sorter('mc',(r,k)=>k==='nome'?r.nome:r[k]==null?-1:r[k]));
+ const T=k=>sum(rows.map(r=>r[k]||0)),tM=T('mes'),tR=T('rec'),tA=T('ate'),noR=rows.filter(r=>r.rit!=null&&r.rit>=1).length;
+ const cor=v=>v==null?'':v>=1?'c-ok':v>=.85?'c-warn':'c-bad';
+ $('view').innerHTML=`<section class="sec">
+  <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+   <div class="card kpi"><p class="lbl">Meta do mês dos consultores</p><p class="val">${kbrl(tM)}</p><p class="kl">${rows.length} consultores com meta</p></div>
+   <div class="card kpi"><p class="lbl">% da meta do mês</p><p class="val ${cor(tA?tR/tA:null)}">${pct(tM?tR/tM:0,1)}</p><p class="kl">deveria estar em ${pct(tM?tA/tM:0,1)} · até ${dd(LAST)}</p></div>
+   <div class="card kpi"><p class="lbl">No ritmo</p><p class="val">${noR} <small class="mf" style="font-size:15px">de ${rows.length}</small></p><p class="kl">realizado ≥ meta até a véspera</p></div>
+   <div class="card kpi"><p class="lbl">Meta de hoje · ${dd(Math.min(TODAY,DAYS))}</p><p class="val">${kbrl(T('hoje'))}</p><p class="kl">meta do dia ${kbrl(T('dia'))} + gap</p></div>
+  </div>
+  <div class="card"><div class="card-hd"><div><h2>Meta por consultor</h2><p>Meta do mês e do dia de cada consultor · realizado até ${dd(LAST)} · ritmo = realizado ÷ meta até ${dd(LAST)}</p></div><span class="icchip t-primary">${ic('target')}</span></div>
+  <div class="tw tall"><table><thead><tr>${sortTh('mc','nome','Consultor')}${sortTh('mc','mes','Meta do mês','r')}${sortTh('mc','rec','Realizado','r')}${sortTh('mc','at','% do mês','r')}${sortTh('mc','rit','Ritmo','r')}${sortTh('mc','gap','GAP até ontem','r')}${sortTh('mc','dia','Meta do dia','r')}${sortTh('mc','hoje','Meta de hoje','r')}${ehPassado()?'<th class="r">Realizado no dia</th>':''}</tr></thead><tbody>
+  ${rows.map(r=>`<tr><td><p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.loja)}${r.gvo?' · '+esc(r.gvo):''}</p></td>
+   <td class="r tnum">${brl(r.mes)}</td><td class="r tnum"><b>${brl(r.rec)}</b></td><td class="r tnum">${pct(r.at,1)}</td>
+   <td class="r tnum"><b class="${cor(r.rit)}">${r.rit==null?'—':pct(r.rit,1)}</b></td>
+   <td class="r tnum ${r.gap>=0?'c-ok':'c-bad'}">${r.gap>=0?'+':'−'}${brl(Math.abs(r.gap))}</td>
+   <td class="r tnum">${brl(r.dia)}</td><td class="r tnum"><b>${brl(r.hoje)}</b></td>
+   ${ehPassado()?`<td class="r tnum ${r.realDia>=r.hoje?'c-ok':'c-bad'}">${brl(r.realDia||0)}</td>`:''}</tr>`).join('')}
+  </tbody><tfoot><tr><td><b>Total</b></td><td class="r tnum"><b>${brl(tM)}</b></td><td class="r tnum"><b>${brl(tR)}</b></td><td class="r tnum"><b>${pct(tM?tR/tM:0,1)}</b></td><td class="r tnum"><b class="${cor(tA?tR/tA:null)}">${tA?pct(tR/tA,1):'—'}</b></td><td class="r tnum"><b>${tR-tA>=0?'+':'−'}${brl(Math.abs(tR-tA))}</b></td><td class="r tnum"><b>${brl(T('dia'))}</b></td><td class="r tnum"><b>${brl(T('hoje'))}</b></td>${ehPassado()?'<td></td>':''}</tr></tfoot></table></div>
+  <div class="legend" style="padding:10px 20px 16px"><span class="c-ok">verde ≥ 100% do ritmo</span><span class="c-warn">amarelo 85% a 99%</span><span class="c-bad">vermelho abaixo de 85%</span></div></div>
  </section>`;
 }
 
