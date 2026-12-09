@@ -242,7 +242,7 @@ def consultores_mes(ini, dias_mes, por_dia=None):
     ontem = P.get("ontem") or ""
     if por_dia is None:
         por_dia = cupons_do_mes(ini, dias_mes)
-    real, info = {}, {}
+    real, info, completo = {}, {}, {}
     for d, gg in por_dia.items():
         for r in gg.itertuples():
             cod, _, nome = str(r.consultor).partition(" - ")
@@ -253,8 +253,15 @@ def consultores_mes(ini, dias_mes, por_dia=None):
             x = real.setdefault((i, d), [0.0, 0, 0])
             x[0] += float(r.rec); x[1] += int(r.bol); x[2] += int(r.it)
             info.setdefault(i, [p.nome_curto(nome or r.consultor), str(r.loja)])
+            completo.setdefault((str(r.loja), p.normalizar(nome)), i)
     linhas = []
     for c in P.get("consultores", []):
+        # meta ligada só pelo nome (consultor sem venda até o fechamento do painel): se já vendeu hoje na mesma loja, usa o código dele
+        if str(c["id"]).startswith("n:"):
+            nm, _, lj = c["id"][2:].rpartition("@")
+            cod = completo.get((lj, p.normalizar(nm)))
+            if cod:
+                c = {**c, "id": cod}
         info[c["id"]] = [c["nome"], c["loja"]]
         meta, rec, bol, it = c.get("meta") or [], c.get("rec") or [], c.get("bol") or [], c.get("it") or []
         for k, d in enumerate(dias_mes):
