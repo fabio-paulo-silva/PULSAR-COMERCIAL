@@ -155,6 +155,65 @@ def grade(ids, dias, metas, cad, centros, hoje):
     return pd.DataFrame(linhas, columns=["id", "nome", "praca", "gvo", "meta", "dia"])
 
 
+RECEITA_DIA = "Receita liquida (-) trocas"   # realizado do Acompanhamento Diário (loja e consultor): receita líquida menos trocas
+
+
+def cupons_agregados(arq):
+    """Cupons efetivados de um export (por cupom) -> dia x loja x consultor: receita (−) trocas, boletos, itens e B1.
+    Mesmas regras do painel (brinde abaixo de R$ 1 fora dos boletos; sacola fora dos itens). Cache até o arquivo mudar."""
+    cache = p.PASTA_CACHE / f"dia_{arq.stem}_v1.pkl"
+    chave = (arq.stat().st_size, int(arq.stat().st_mtime))
+    if cache.exists():
+        try:
+            k, df = pd.read_pickle(cache)
+            if k == chave:
+                return df
+        except Exception:
+            pass
+    cols = ["Loja", "Data", "Status cupom", "Qtd itens", "Campanhas", "Consultores", RECEITA_DIA]
+    if not set(cols) <= set(p.ler_excel(arq, nrows=0).columns):
+        return None   # formato antigo (item a item): fica com o fechamento do painel
+    v = p.ler_excel(arq, usecols=cols)
+    v = v[v["Status cupom"] == "Efetivado"]
+    sacola = v["Campanhas"].fillna("").astype(str).str.upper().str.contains("SACOLA")
+    itens = (v["Qtd itens"] - sacola.astype(int)).clip(lower=0)
+    venda = v[RECEITA_DIA] >= p.LIMITE_BRINDE
+    df = pd.DataFrame({"dia": pd.to_datetime(v["Data"], format="%d/%m/%Y").dt.strftime("%Y-%m-%d"),
+                       "loja": v["Loja"].map(pb.cod).replace(pb.SOMAR_EM),
+                       "consultor": v["Consultores"].fillna("").astype(str).str.strip(),
+                       "rec": v[RECEITA_DIA], "bol": venda.astype(int), "it": itens.where(venda, 0), "b1": (venda & (itens <= 1)).astype(int)})
+    df = df.groupby(["dia", "loja", "consultor"], as_index=False)[["rec", "bol", "it", "b1"]].sum()
+    p.PASTA_CACHE.mkdir(exist_ok=True)
+    pd.to_pickle((chave, df), cache)
+    return df
+
+
+def cupons_do_mes(ini, dias_mes):
+    """dia -> cupons agregados (dia x loja x consultor). Para cada dia vale o arquivo gravado por último:
+    primeiro os exports de Dados/<Mês> (fechamento), depois os de REALIZADOS/VAREJO e Dados/Hoje (mais novos)."""
+    dados = [a for a in sorted(p.PASTA_VENDAS.rglob("cupom_venda*.xlsx")) if not a.name.startswith("~$")
+             and "Hoje" not in a.parts and p.mes_do_arquivo(a) == (ini.year, ini.month)]
+    arqs = sorted(dados, key=lambda a: a.stat().st_mtime) + list(pb.arquivos_varejo())
+    por_dia = {}
+    for a in arqs:
+        g = cupons_agregados(a)
+        if g is None:
+            continue
+        for d, gg in g.groupby("dia"):
+            if d in dias_mes:
+                por_dia[d] = gg
+    return por_dia
+
+
+def varejo_dos_cupons(por_dia, dias_arquivo):
+    """Realizado por loja dos dias sem arquivo com hora (REALIZADOS): dos exports de Dados/<Mês>, receita (−) trocas."""
+    fr = [g.groupby(["dia", "loja"], as_index=False)[["rec", "bol", "it", "b1"]].sum() for d, g in por_dia.items() if d not in dias_arquivo]
+    if not fr:
+        return pd.DataFrame(columns=["id", "dia", "hm", "valor", "bol", "it", "b1"])
+    g = pd.concat(fr, ignore_index=True)
+    return pd.DataFrame({"id": g["loja"], "dia": g["dia"], "hm": None, "valor": g["rec"], "bol": g["bol"], "it": g["it"], "b1": g["b1"]})
+
+
 def varejo_do_painel(ini, dias_arquivo):
     """Fechamento do painel do mês (pulsar_AAAA-MM.json) dos dias sem arquivo de cupons: realizado, boletos, itens e B1."""
     arq = p.BASE / "data" / f"pulsar_{ini:%Y-%m}.json"
@@ -172,7 +231,7 @@ def varejo_do_painel(ini, dias_arquivo):
     return pd.DataFrame(fr, columns=["id", "dia", "hm", "valor", "bol", "it", "b1"]), P.get("ontem")
 
 
-def consultores_mes(ini, dias_mes):
+def consultores_mes(ini, dias_mes, por_dia=None):
     """Meta e realizado por consultor e dia (Varejo). Meta: a diarizada do painel do mês (data/pulsar_AAAA-MM.json, mesma
     regra: meta do mês do consultor no formato da loja). Realizado: o arquivo de cupons do dia (REALIZADOS/VAREJO ou
     Dados/Hoje; o mais novo de cada dia), com as regras do painel do mês; dia sem arquivo usa o fechamento do painel."""
@@ -181,13 +240,8 @@ def consultores_mes(ini, dias_mes):
         return None
     P = json.loads(arq.read_text(encoding="utf-8"))
     ontem = P.get("ontem") or ""
-    por_dia = {}
-    for a in pb.arquivos_varejo():            # em ordem de gravação: vale o último arquivo de cada dia
-        g = p.agregar_arquivo(a)
-        g = g.assign(dia=g["data"].dt.strftime("%Y-%m-%d"))
-        for d, gg in g.groupby("dia"):
-            if d in dias_mes:
-                por_dia[d] = gg
+    if por_dia is None:
+        por_dia = cupons_do_mes(ini, dias_mes)
     real, info = {}, {}
     for d, gg in por_dia.items():
         for r in gg.itertuples():
@@ -207,7 +261,7 @@ def consultores_mes(ini, dias_mes):
             m = meta[k] if k < len(meta) else 0
             if (c["id"], d) in real:
                 r, b, n = real.pop((c["id"], d))
-            elif d <= ontem and k < len(rec):
+            elif d not in por_dia and d <= ontem and k < len(rec):   # dia sem export de cupons: fechamento do painel
                 r, b, n = rec[k], bol[k] if k < len(bol) else 0, it[k] if k < len(it) else 0
             else:
                 r = b = n = 0
@@ -323,7 +377,10 @@ def main(mes=None):
 
     # realizado
     rv_arq = no_mes(pb.realizado_varejo())
-    rv_pan, ontem_painel = varejo_do_painel(ini, set(rv_arq["dia"]))
+    por_dia = cupons_do_mes(ini, dias_mes)
+    rv_dados = varejo_dos_cupons(por_dia, set(rv_arq["dia"]))
+    rv_pan, ontem_painel = varejo_do_painel(ini, set(rv_arq["dia"]) | set(rv_dados["dia"]))
+    rv_pan = pd.concat([rv_dados, rv_pan], ignore_index=True)
     rv = pd.concat([rv_arq, rv_pan], ignore_index=True)
     rd = no_mes(pb.realizado_vd())
     rh = rd.drop(columns="id").rename(columns={"hub": "id"})
@@ -385,7 +442,7 @@ def main(mes=None):
              "vd": {"ate": ad, "lojas": ld, "semMeta": sd, "curva": uniforme(pb.VD_ABRE, pb.VD_FECHA), "abre": pb.VD_ABRE, "fecha": pb.VD_FECHA,
                     "det": pb.detalhe_vd(rd), **pj["vd"]},
              "hub": {"ate": ah, "lojas": lh, "semMeta": [], "curva": uniforme(pb.VD_ABRE, pb.VD_FECHA)}, "avisos": pb.AVISOS,
-             "consultores": consultores_mes(ini, dias_mes)}
+             "consultores": consultores_mes(ini, dias_mes, por_dia)}
     texto = json.dumps(saida, ensure_ascii=False, separators=(",", ":"))
     arq_mes = ARQ_SAIDA.with_name(f"dia_{ini:%Y-%m}.json")
     arq_mes.write_text(texto, encoding="utf-8")
