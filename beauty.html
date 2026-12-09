@@ -365,6 +365,11 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
     <div class="tw"><div class="chart" id="chart"></div></div>
     <div class="legend" id="legCurva"></div>
   </div>
+  <div class="card pad" id="cardHoraMes" hidden>
+    <div><h2 style="font-size:18px">Receita por hora no mês × esperado</h2><p class="mf" id="horaMesTxt"></p></div>
+    <div class="tw"><div class="chart" id="chartHoraMes"></div></div>
+    <div class="legend"><span><i class="l-br"></i>Realizado na hora (soma dos dias)</span><span><i class="l-be"></i>Esperado na hora (meta × curva de cada dia)</span></div>
+  </div>
   <div class="card pad" id="cardPraca">
     <div><h2 style="font-size:18px" id="pracaTit">Atingimento por praça</h2></div>
     <div class="pb" id="chartPraca"></div>
@@ -556,6 +561,23 @@ function grafico(ls){
  $('chart').innerHTML=barras(lbl,sl(H),sl(Eha),Math.max(...sl(H),...sl(Eh)),null,ai,ni,'esperado');
  $('curvaTxt').textContent='';
 }
+// Visão mês: venda de cada hora somada nos dias do mês (até o dia escolhido) x o esperado de cada hora pela curva de cada dia.
+// Só entram os dias com venda por hora (arquivo de cupons do dia); no dia escolhido, o esperado vai até a hora do último cupom.
+function graficoHoraMes(ls){
+ const mes=S.dia.slice(0,7),H=Array(24).fill(0),E=Array(24).fill(0),dias=new Set(),rows=[];
+ for(const c of canaisAtivos())B[c].lojas.forEach(l=>{if(l.dia.slice(0,7)===mes&&l.dia<=S.dia&&passa(l))rows.push({...l,canal:c})});
+ const mm={};rows.forEach(l=>{mm[l.canal+'|'+l.id]=(mm[l.canal+'|'+l.id]||0)+l.meta});
+ const temMeta=Object.values(mm).some(v=>v>0),comHora=new Set(rows.filter(l=>(l.h||[]).length).map(l=>l.dia));
+ const ult=[ultimoDia('varejo'),ultimoDia('vd')].sort().pop();
+ rows.forEach(l=>{if(!comHora.has(l.dia))return;dias.add(l.dia);(l.h||[]).forEach((v,i)=>H[i]+=v);
+  if(temMeta&&!(mm[l.canal+'|'+l.id]>0))return;const curva=curvaDe(l);
+  let ateH=24,fr=1;if(l.dia===S.dia&&S.dia===ult){const a=B[l.canal==='hub'?'hub':l.canal].ate[l.dia];if(a){ateH=+a.slice(0,2);fr=Math.min(1,(+a.slice(3,5)||0)/60)}}
+  for(let i=0;i<24&&i<=ateH;i++)E[i]+=l.meta*(curva[i]||0)*(i===ateH?fr:1)});
+ const sl=a=>a.slice(7,23),lbl=sl([...Array(24).keys()]).map(h=>h+'h');
+ $('chartHoraMes').innerHTML=barras(lbl,sl(H),sl(E),Math.max(...sl(H),...sl(E)),null,15,-1,'esperado');
+ const n=dias.size,tot=sum(H),pico=H.indexOf(Math.max(...H));
+ $('horaMesTxt').textContent=n?`${n} dia${n>1?'s':''} com venda por hora · ${kbrl(tot)} · hora de maior venda: ${pico}h`:'Sem venda por hora no período.';
+}
 // Visão mês: realizado de cada dia x meta do dia (no dia escolhido, a meta proporcional à parte do dia já passada)
 function graficoMes(){
  $('tAcum').textContent='Receita acumulada no mês × meta';$('tCurva').textContent='Receita por dia × meta';
@@ -730,6 +752,8 @@ function render(){
  kpis(a,ls);
  $('tabelas').innerHTML=S.canal==='cons'?tabelaCons():S.canal==='vddet'?detalheVD(ls):S.canal==='ranking'?tabelaRanking(ls):S.canal==='hub'?tabelaHub(ls):(S.canal!=='vd'?tabelaVarejo(ls):'')+(S.canal!=='varejo'?tabelaVD(ls):'');
  $('cardCurva').hidden=$('cardAcum').hidden=S.canal==='ranking'||S.canal==='vddet'||S.canal==='cons';
+ $('cardHoraMes').hidden=$('cardCurva').hidden||S.visao!=='mes';
+ if(!$('cardHoraMes').hidden)graficoHoraMes();
  if(S.canal!=='ranking'&&S.canal!=='cons'&&S.canal!=='vddet')grafico(S.canal==='hub'?ls.filter(l=>l.meta>0):ls);
  $('cardPraca').hidden=!['total','varejo','vd'].includes(S.canal);
  if(!$('cardPraca').hidden)graficoPracas(ls);
