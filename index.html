@@ -1894,28 +1894,29 @@ function vHojeCons(ls){
 // ritmo = realizado ÷ meta até a véspera; meta de hoje = meta do dia + gap ÷ dias que faltam (a mesma do Hoje · Consultor).
 function vMetaCons(ls){
  const ids=new Set(ls.map(l=>l.id));
- const rows=cons.filter(c=>c.meta&&naEscopo(c,ids)).map(c=>{const x=metaHojeCons(c);if(!x)return null;const l=lojaById(c.loja);
-  return{c,nome:c.nome,loja:l?l.nome:c.loja,gvo:l?l.gestor:'',mes:x.mes,dia:x.mh,hoje:x.hoje,rec:x.rec,ate:x.ate,at:x.mes?x.rec/x.mes:0,rit:x.ate?x.rec/x.ate:null,gap:x.rec-x.ate,
+ // todos com meta ou com venda no mês (quem vendeu sem meta aparece com "sem meta")
+ const rows=cons.filter(c=>naEscopo(c,ids)&&(c.meta||sum(c.rec||[])>0)).map(c=>{const x=metaHojeCons(c)||{mes:0,mh:0,hoje:0,rec:sum(c.rec||[]),ate:0};const l=lojaById(c.loja);
+  return{c,nome:c.nome,loja:l?l.nome:c.loja,gvo:l?l.gestor:'',mes:x.mes,dia:x.mh,hoje:x.hoje,rec:x.rec,ate:x.ate,at:x.mes?x.rec/x.mes:null,rit:x.ate?x.rec/x.ate:null,gap:x.mes?x.rec-x.ate:null,
    realDia:ehPassado()&&c._f&&c._f.rec?c._f.rec[REF-1]||0:null}}).filter(Boolean);
  if(!rows.length){$('view').innerHTML=`<section class="sec"><div class="card pad"><h2 style="font-size:18px">Sem metas por consultor neste mês</h2><p class="mf">Salve a planilha de metas por consultor do mês e rode a atualização.</p></div></section>`;return}
- rows.sort(sorter('mc',(r,k)=>k==='nome'?r.nome:r[k]==null?-1:r[k]));
- const T=k=>sum(rows.map(r=>r[k]||0)),tM=T('mes'),tR=T('rec'),tA=T('ate'),noR=rows.filter(r=>r.rit!=null&&r.rit>=1).length;
+ rows.sort(sorter('mc',(r,k)=>k==='nome'?r.nome:r[k]==null?9e9:r[k]));
+ const T=k=>sum(rows.map(r=>r[k]||0)),tM=T('mes'),tR=sum(rows.filter(r=>r.mes).map(r=>r.rec)),tA=T('ate'),noR=rows.filter(r=>r.rit!=null&&r.rit>=1).length,nM=rows.filter(r=>r.mes).length;
  const cor=v=>v==null?'':v>=1?'c-ok':v>=.85?'c-warn':'c-bad';
  $('view').innerHTML=`<section class="sec">
   <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
-   <div class="card kpi"><p class="lbl">Meta do mês dos consultores</p><p class="val">${kbrl(tM)}</p><p class="kl">${rows.length} consultores com meta</p></div>
+   <div class="card kpi"><p class="lbl">Meta do mês dos consultores</p><p class="val">${kbrl(tM)}</p><p class="kl">${nM} consultores com meta · ${rows.length-nM} com venda e sem meta</p></div>
    <div class="card kpi"><p class="lbl">% da meta do mês</p><p class="val ${cor(tA?tR/tA:null)}">${pct(tM?tR/tM:0,1)}</p><p class="kl">deveria estar em ${pct(tM?tA/tM:0,1)} · até ${dd(LAST)}</p></div>
-   <div class="card kpi"><p class="lbl">No ritmo</p><p class="val">${noR} <small class="mf" style="font-size:15px">de ${rows.length}</small></p><p class="kl">realizado ≥ meta até a véspera</p></div>
+   <div class="card kpi"><p class="lbl">No ritmo</p><p class="val">${noR} <small class="mf" style="font-size:15px">de ${nM}</small></p><p class="kl">realizado ≥ meta até a véspera</p></div>
    <div class="card kpi"><p class="lbl">Meta de hoje · ${dd(Math.min(TODAY,DAYS))}</p><p class="val">${kbrl(T('hoje'))}</p><p class="kl">meta do dia ${kbrl(T('dia'))} + gap</p></div>
   </div>
   <div class="card"><div class="card-hd"><div><h2>Meta por consultor</h2><p>Meta do mês e do dia de cada consultor · realizado até ${dd(LAST)}</p></div><span class="icchip t-primary">${ic('target')}</span></div>
   <div class="tw tall"><table><thead><tr>${sortTh('mc','nome','Consultor')}${sortTh('mc','mes','Meta do mês','r')}${sortTh('mc','rec','Realizado','r')}${sortTh('mc','at','% do mês','r')}${sortTh('mc','gap','GAP até ontem','r')}${sortTh('mc','dia','Meta do dia','r')}${sortTh('mc','hoje','Meta de hoje','r')}${ehPassado()?'<th class="r">Realizado no dia</th>':''}</tr></thead><tbody>
   ${rows.map(r=>`<tr><td><p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.loja)}${r.gvo?' · '+esc(r.gvo):''}</p></td>
-   <td class="r tnum">${brl(r.mes)}</td><td class="r tnum"><b>${brl(r.rec)}</b></td><td class="r tnum">${pct(r.at,1)}</td>
-   <td class="r tnum ${r.gap>=0?'c-ok':'c-bad'}">${r.gap>=0?'+':'−'}${brl(Math.abs(r.gap))}</td>
-   <td class="r tnum">${brl(r.dia)}</td><td class="r tnum"><b>${brl(r.hoje)}</b></td>
+   <td class="r tnum">${r.mes?brl(r.mes):'<span class="mf">sem meta</span>'}</td><td class="r tnum"><b>${brl(r.rec)}</b></td><td class="r tnum">${r.at==null?'<span class="mf">—</span>':pct(r.at,1)}</td>
+   <td class="r tnum ${r.gap==null?'mf':r.gap>=0?'c-ok':'c-bad'}">${r.gap==null?'—':(r.gap>=0?'+':'−')+brl(Math.abs(r.gap))}</td>
+   <td class="r tnum">${r.mes?brl(r.dia):'<span class="mf">—</span>'}</td><td class="r tnum"><b>${r.mes?brl(r.hoje):'<span class="mf">—</span>'}</b></td>
    ${ehPassado()?`<td class="r tnum ${r.realDia>=r.hoje?'c-ok':'c-bad'}">${brl(r.realDia||0)}</td>`:''}</tr>`).join('')}
-  </tbody><tfoot><tr><td><b>Total</b></td><td class="r tnum"><b>${brl(tM)}</b></td><td class="r tnum"><b>${brl(tR)}</b></td><td class="r tnum"><b>${pct(tM?tR/tM:0,1)}</b></td><td class="r tnum"><b>${tR-tA>=0?'+':'−'}${brl(Math.abs(tR-tA))}</b></td><td class="r tnum"><b>${brl(T('dia'))}</b></td><td class="r tnum"><b>${brl(T('hoje'))}</b></td>${ehPassado()?'<td></td>':''}</tr></tfoot></table></div>
+  </tbody><tfoot><tr><td><b>Total</b></td><td class="r tnum"><b>${brl(tM)}</b></td><td class="r tnum"><b>${brl(T('rec'))}</b></td><td class="r tnum"><b>${pct(tM?tR/tM:0,1)}</b></td><td class="r tnum"><b>${tR-tA>=0?'+':'−'}${brl(Math.abs(tR-tA))}</b></td><td class="r tnum"><b>${brl(T('dia'))}</b></td><td class="r tnum"><b>${brl(T('hoje'))}</b></td>${ehPassado()?'<td></td>':''}</tr></tfoot></table></div>
   <div class="legend" style="padding:10px 20px 16px"><span>GAP até ontem = realizado − meta até ${dd(LAST)}</span></div></div>
  </section>`;
 }
