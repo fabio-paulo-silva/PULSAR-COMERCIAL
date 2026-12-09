@@ -7,7 +7,8 @@ Lê a pasta "Acompanhamento Beauty Week" e grava data/beauty.json:
   REALIZADOS/VD CNPJ/*.xlsx       export de pedidos com NF emitida de CNPJ (pedidos_nf_emitida_cnpj_...), somado ao VD
 
 Regras:
-  Varejo: só cupons "Efetivado"; realizado = soma de "Receita liquida (-) trocas"; loja = código no início de "Loja".
+  Varejo: só cupons "Efetivado"; realizado = soma de "Receita liquida" (mesma base da meta e do painel do mês, desde 09/12/2026;
+      antes era "Receita liquida (-) trocas"); loja = código no início de "Loja".
   VD: fora os pedidos "Cancelado Pelo Usuário" (DetalheSituaçãoComercial); loja = código da "EstruturaPai"
       (pedido sem estrutura pai, como o Omnichannel, usa o código do CanalDistribuicao); realizado = soma de "ValorPedido";
       dia = DataFaturamento; hora = DataAutorizaçãoFaturamento.
@@ -115,13 +116,13 @@ def realizado_varejo():
     """Para cada dia vale o arquivo salvo por último que tem aquele dia (evita somar o mesmo cupom duas vezes)."""
     por_dia = {}
     for a in arquivos_varejo():
-        v = p.ler_excel(a, usecols=["Loja", "Data", "Hora", "Status cupom", "Qtd itens", "Campanhas", "Receita liquida (-) trocas"])
+        v = p.ler_excel(a, usecols=["Loja", "Data", "Hora", "Status cupom", "Qtd itens", "Campanhas", p.RECEITA])
         v = v[v["Status cupom"] == "Efetivado"]
         camp = v["Campanhas"].fillna("").astype(str).str.upper()
         itens = (v["Qtd itens"] - camp.str.contains("SACOLA").astype(int)).clip(lower=0)
-        venda = v["Receita liquida (-) trocas"] >= p.LIMITE_BRINDE
+        venda = v[p.RECEITA] >= p.LIMITE_BRINDE
         df = pd.DataFrame({"id": v["Loja"].map(cod).replace(SOMAR_EM), "dia": pd.to_datetime(v["Data"], format="%d/%m/%Y").dt.strftime("%Y-%m-%d"),
-                           "hm": v["Hora"].astype(str).str.slice(0, 5), "valor": v["Receita liquida (-) trocas"],
+                           "hm": v["Hora"].astype(str).str.slice(0, 5), "valor": v[p.RECEITA],
                            "bol": venda.astype(int), "it": itens.where(venda, 0), "b1": (venda & (itens <= 1)).astype(int)})
         for d, g in df.groupby("dia"):
             por_dia[d] = (a, g)
