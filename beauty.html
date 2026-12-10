@@ -347,6 +347,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 <main class="wrap">
   <section class="card filter">
     <div class="fld"><label>Visão</label><div class="seg" role="group"><button type="button" data-visao="dia">Dia</button><button type="button" data-visao="mes">Mês</button></div></div>
+    <div class="fld" id="gapBox"><label>Meta do dia</label><div class="seg" role="group"><button type="button" data-gap="0">Sem GAP</button><button type="button" data-gap="1">Com GAP</button></div></div>
     <div class="fld"><label for="fMes">Mês</label><select id="fMes"></select></div>
     <div class="fld" style="flex:1 1 100%"><label id="lDia">Dias</label><div class="dchips" id="fDias"></div></div>
     <div class="fld"><label for="fMeta">Meta</label><select id="fMeta"><option value="0">Oficial</option><option value="1">Desafio (+5%)</option><option value="2">Pódio IAF (+6,3%)</option></select></div>
@@ -406,8 +407,19 @@ const VISOES=[['regional','Regional'],['praca','Praça'],['gcv','Gerente de cana
 const NIVEIS_META=[{f:1,t:''},{f:1.05,t:'Meta Desafio · +5%',a:'desafio'},{f:1.063,t:'Meta Pódio IAF · +6,3%',a:'pódio IAF'}],KEY_DESAFIO='pulsar-meta-desafio';
 let NIVEL_META=(()=>{const q=new URLSearchParams(location.search).get('meta');if(q)return q==='podio'?2:q==='desafio'?1:0;try{const v=localStorage.getItem(KEY_DESAFIO);return v==='2'?2:v==='1'?1:0}catch(e){return 0}})();
 const fatorMeta=()=>NIVEIS_META[NIVEL_META].f;
-function aplicarDesafio(){const f=fatorMeta();for(const c of ['varejo','vd','hub'])B[c].lojas.forEach(l=>{if(l._m0==null)l._m0=l.meta;l.meta=l._m0*f});$('hDesafio').hidden=!NIVEL_META;$('hDesafioTxt').textContent=NIVEIS_META[NIVEL_META].t;$('fMeta').value=String(NIVEL_META)}
-let B=null;const S={sel:new Set(),multi:false,mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',rk:'gvo',ord:{}};
+// GAP de um PDV no dia d = meta acumulada até a véspera − realizado até a véspera (só quando falta venda);
+// distribuído do dia d até o fim do mês pelo peso ajustado (meta do dia ÷ meta dos dias que faltam).
+// meta com GAP do dia d = meta do dia + GAP × meta do dia ÷ meta dos dias de d até o fim do mês.
+function metaComGap(serie){   // serie: [[dia, meta, real], ...] de um PDV no mês, em ordem de dia
+ const out={};let mAc=0,rAc=0,resto=sum(serie.map(x=>x[1]));
+ for(const [d,m,r] of serie){const gap=Math.max(0,mAc-rAc);out[d]=m>0&&resto>0?m+gap*m/resto:m;mAc+=m;rAc+=r;resto-=m}
+ return out;
+}
+function aplicarDesafio(){const f=fatorMeta();for(const c of ['varejo','vd','hub'])B[c].lojas.forEach(l=>{if(l._m0==null)l._m0=l.meta;l.meta=l._m0*f;l.mb=l.meta});
+ if(S.gap&&S.visao!=='mes')for(const c of ['varejo','vd']){const g={};B[c].lojas.forEach(l=>{(g[l.id]=g[l.id]||[]).push(l)});
+  for(const ls of Object.values(g)){ls.sort((a,b)=>a.dia<b.dia?-1:1);const mg=metaComGap(ls.map(l=>[l.dia,l.meta,l.real]));ls.forEach(l=>{l.meta=mg[l.dia]})}}
+ document.querySelectorAll('[data-gap]').forEach(b=>b.classList.toggle('on',(b.dataset.gap==='1')===S.gap));$('gapBox').hidden=S.visao==='mes';$('hDesafio').hidden=!NIVEL_META;$('hDesafioTxt').textContent=NIVEIS_META[NIVEL_META].t;$('fMeta').value=String(NIVEL_META)}
+let B=null;const S={gap:false,sel:new Set(),multi:false,mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',rk:'gvo',ord:{}};
 
 // Indicadores: atingimento (<85% x vermelho, 85–99% amarelo, 100%+ verde) e comparação com a média do cluster
 const SINAL={ok:'<span class="sx ok" title="%T">'+ic('check')+'</span>',warn:'<span class="sx warn" title="%T">'+ic('minus')+'</span>',bad:'<span class="sx bad" title="%T">'+ic('x')+'</span>'};
@@ -437,9 +449,9 @@ function linhas(canais=canaisAtivos()){
  if(S.visao!=='mes'&&umDia()){for(const c of canais)B[c].lojas.forEach(l=>{if(l.dia!==S.dia||!passa(l))return;const f=fracLoja(c,l);out.push({...l,canal:c,f,esp:l.meta*f})});return out}
  if(S.visao!=='mes'){const g={};
   for(const c of canais)B[c].lojas.forEach(l=>{if(!S.sel.has(l.dia)||!passa(l))return;const k=c+'|'+l.id,f=fracLoja(c,l);
-   const x=g[k]=g[k]||{...l,canal:c,dia:S.dia,h:Array(24).fill(0),meta:0,real:0,esp:0,bol:0,it:0,b1:0,rAnt:0,rHoje:0,mHoje:0,eHoje:0};
+   const x=g[k]=g[k]||{...l,canal:c,dia:S.dia,h:Array(24).fill(0),meta:0,real:0,esp:0,bol:0,it:0,b1:0,rAnt:0,rHoje:0,mHoje:0,eHoje:0,mbHoje:0};
    x.meta+=l.meta;x.real+=l.real;x.esp+=l.meta*f;x.bol+=l.bol||0;x.it+=l.it||0;x.b1+=l.b1||0;(l.h||[]).forEach((v,i)=>x.h[i]+=v);
-   if(l.dia===S.dia){x.mHoje+=l.meta;x.rHoje+=l.real;x.eHoje+=l.meta*f}else x.rAnt+=l.real});
+   if(l.dia===S.dia){x.mHoje+=l.meta;x.rHoje+=l.real;x.eHoje+=l.meta*f;x.mbHoje+=l.mb??l.meta}else x.rAnt+=l.real});
   return Object.values(g).map(x=>({...x,f:x.meta?x.esp/x.meta:0}))}
  // mês: meta do mês inteiro; realizado até o dia; esperado = meta dos dias anteriores + parte do dia escolhido já vendida pela curva
  const mes=S.dia.slice(0,7),g={};
@@ -455,7 +467,7 @@ function linhas(canais=canaisAtivos()){
 function projetarVarios(ls){
  let P=0,LO=0,HI=0,PM=0,n=0;
  for(const c of ['varejo','vd','hub']){const g=ls.filter(l=>l.canal===c);if(!g.length)continue;
-  const r=projCanal(c,g.map(x=>({...x,meta:x.mHoje,real:x.rHoje,esp:x.eHoje}))),ant=sum(g.map(x=>x.rAnt)),pH=r?r.p:sum(g.map(x=>x.rHoje));
+  const r=projCanal(c,g.map(x=>({...x,meta:x.mHoje,real:x.rHoje,esp:x.eHoje,mb:x.mbHoje}))),ant=sum(g.map(x=>x.rAnt)),pH=r?r.p:sum(g.map(x=>x.rHoje));
   P+=ant+pH;LO+=ant+(r?r.lo:pH);HI+=ant+(r?r.hi:pH);if(r&&r.comMeta)PM+=ant+pH;n++}
  return n?{proj:P,lo:LO,hi:HI,projM:PM}:{proj:null,lo:null,hi:null,projM:null};
 }
@@ -469,9 +481,9 @@ function fracCurva(c,l,curva){const ate=B[c].ate[l.dia];if(!ate)return 0;if(l.di
 // Projeção do dia de um canal. Sem meta: realizado ÷ parte do dia já vendida pela curva.
 function projCanal(c,g){
  const gm=g.filter(l=>l.meta>0),u=gm.length?gm:g;if(!u.length)return null;
- const meta=sum(u.map(l=>l.meta)),real=sum(u.map(l=>l.real)),src=c==='hub'?'vd':c;
+ const meta=sum(u.map(l=>l.meta)),real=sum(u.map(l=>l.real)),src=c==='hub'?'vd':c,mb=sum(u.map(l=>l.mb??l.meta));
  const A0=c==='hub'||!meta?null:((B[src].prior||{})[S.dia]??null),A=A0==null?null:A0/fatorMeta();
- const est=F=>{F=Math.min(1,F);if(F>=1)return real;const pr=A!=null?meta*A:null;if(F<=0)return pr;return pr==null?real/F:F*(real/F)+(1-F)*pr};
+ const est=F=>{F=Math.min(1,F);if(F>=1)return real;const pr=A!=null?mb*A:null;if(F<=0)return pr;return pr==null?real/F:F*(real/F)+(1-F)*pr};
  const crv=(l,r)=>c==='varejo'?r[l.shopping?'shopping':'demais']:r;
  const p=est(meta?sum(u.map(l=>l.esp))/meta:fracLoja(c,u[0]));if(p==null||!isFinite(p))return null;
  const alt=((B[src].refs||{})[S.dia]||[]).map(r=>est(meta?sum(u.map(l=>l.meta*fracCurva(c,l,crv(l,r))))/meta:fracCurva(c,u[0],crv(u[0],r)))).filter(x=>x!=null&&isFinite(x));
@@ -540,7 +552,7 @@ function kpis(a,ls){
    <p class="gde">deveria estar <b>${a.meta>0?pct(a.f):'—'}</b></p></div>
   <div class="bns">
    ${big('Realizado',kbrl(a.real))}
-   ${big(mes?'Meta do mês':umDia()?'Meta do dia':`Meta dos ${S.sel.size} dias`,a.meta>0?kbrl(a.meta):'sem meta')}
+   ${big((mes?'Meta do mês':umDia()?'Meta do dia':`Meta dos ${S.sel.size} dias`)+(S.gap&&!mes?' com GAP':''),a.meta>0?kbrl(a.meta):'sem meta')}
    ${big('GAP',a.meta>0?`${g>=0?'+':'−'}${kbrl(Math.abs(g))}`:'—',a.meta>0?`gap ${g>=0?'up':'dn'}`:'')}
    ${big(mes?'Projeção do mês':umDia()?'Projeção de fechamento':'Projeção dos dias',a.proj==null?'—':kbrl(a.proj),a.proj==null||!(a.meta>0)?'':'c-'+tom(a.projM/a.meta))}
   </div>`;
@@ -728,18 +740,25 @@ function performance(xs,pleno){
   cs.forEach(x=>{const P={ipb:pctil(V.ipb,x._a.ipb),b1:100-pctil(V.b1,x._a.b1),btbp:pctil(V.btbp,x._a.btbp),pm:pctil(V.pm,x._a.pm)};
    x.perf=(P.ipb*4+P.b1*3+P.btbp*2+P.pm)/10})}
 }
+let GAPC=null;
+function gapConsultores(){   // id|dia -> meta com GAP (sobre a meta já com desafio/pódio)
+ const f=fatorMeta(),g={};for(const [id,d,m,r] of B.consultores.linhas)(g[id]=g[id]||[]).push([d,m*f,r]);
+ const out={};for(const id in g){const ls=g[id].sort((a,b)=>a[0]<b[0]?-1:1),mg=metaComGap(ls);for(const d in mg)out[id+'|'+d]=mg[d]}
+ return out;
+}
 function tabelaCons(){
  const C=B.consultores;if(!C||!C.linhas.length)return '<div class="card"><div class="card-hd"><div><h2>Consultores</h2></div></div><p class="mf" style="padding:16px 20px">Sem metas por consultor neste mês.</p></div>';
  const lj={};B.varejo.lojas.forEach(l=>{if(!lj[l.id])lj[l.id]=l});
  const f=fatorMeta(),mes=S.dia.slice(0,7),g={},M_=S.visao==='mes';
+ GAPC=S.gap&&!M_?gapConsultores():null;
  for(const [id,d,m,r,b,i,b1,bt,bp,bpe] of C.linhas){
   if(d.slice(0,7)!==mes||(!M_&&!S.sel.has(d)))continue;
   const inf=C.info[id]||[id,''],l=lj[inf[1]];
   const x=g[id]=g[id]||{id,nome:inf[0],l,loja:l?l.nome:inf[1],gvo:l?l.gvo:'',grupo:l&&/^qdb/i.test(l.nome)?'QDB':(l&&l.cluster)||'—',meta:0,real:0,bol:0,it:0,b1:0,bt:0,bp:0,bpe:0,perf:null};
-  x.meta+=m*f;
+  x.meta+=GAPC?(GAPC[id+'|'+d]??m*f):m*f;
   if(S.sel.has(d)){x.real+=r;x.bol+=b;x.it+=i;x.b1+=b1||0;x.bt+=bt||0;x.bp+=bp||0;x.bpe+=bpe||0}
  }
- const todos=Object.values(g).filter(x=>x.meta>0||x.real>0);
+ const todos=Object.values(g).filter(x=>x.meta>0||x.real>0);GAPC=null;
  performance(todos,M_||!umDia()?Math.min(100,10*S.sel.size):10);   // percentil contra a rede toda (mesmo cluster), antes dos filtros
  const filtro=S.reg||S.praca||S.gcv||S.gvo||S.loja,rows=todos.filter(x=>!filtro||(x.l&&passa(x.l)));
  const com=rows.filter(r=>r.meta>0);
@@ -806,7 +825,7 @@ const ABAS_BW={total:'Total canais',varejo:'Varejo',vd:'VD',vddet:'Detalhe VD',h
 function registrarAcesso(){
  if(!window.PulsarUso||!B)return;
  const ult=[ultimoDia('varejo'),ultimoDia('vd')].sort().pop();
- PulsarUso.registrar({pagina:'beauty',aba:`Acompanhamento Diário · ${S.visao==='mes'?'Mês':'Dia'} · ${ABAS_BW[S.canal]||S.canal}`+(NIVEL_META?' · '+NIVEIS_META[NIVEL_META].a:'')+(S.dia&&S.dia!==ult?` · dia ${S.dia.slice(8)}/${S.dia.slice(5,7)}`:''),
+ PulsarUso.registrar({pagina:'beauty',aba:`Acompanhamento Diário · ${S.visao==='mes'?'Mês':'Dia'} · ${ABAS_BW[S.canal]||S.canal}`+(NIVEL_META?' · '+NIVEIS_META[NIVEL_META].a:'')+(S.gap&&S.visao!=='mes'?' · com GAP':'')+(S.dia&&S.dia!==ult?` · dia ${S.dia.slice(8)}/${S.dia.slice(5,7)}`:''),
   regional:S.reg,praca:S.praca,gvo:S.gvo,loja_id:S.loja});
 }
 // Horários da tarefa agendada que atualiza e publica: de 30 em 30 min das 09:00 às 23:30 e a última às 00:00
@@ -844,7 +863,8 @@ function render(){
 function normalizar(){B.hub=B.hub||{ate:{},lojas:[],semMeta:[],curva:B.vd.curva};const n={};for(const c of ['varejo','vd','hub'])B[c].lojas.forEach(l=>{const k=String(l.gvo||'').trim().toUpperCase();l.gvo=n[k]=n[k]||String(l.gvo||'').trim()})}
 
 document.addEventListener('click',e=>{
- const vz=e.target.closest('[data-visao]');if(vz){S.visao=vz.dataset.visao;escolher(S.visao==='mes'?diasAte(S.dia):[S.dia]);fillFiltros();render();return}
+ const vz=e.target.closest('[data-visao]');if(vz){S.visao=vz.dataset.visao;escolher(S.visao==='mes'?diasAte(S.dia):[S.dia]);aplicarDesafio();fillFiltros();render();return}
+ const gz=e.target.closest('[data-gap]');if(gz){S.gap=gz.dataset.gap==='1';aplicarDesafio();render();return}
  const t=e.target.closest('[data-canal]');if(t){S.canal=t.dataset.canal;render();return}
  const r=e.target.closest('[data-rk]');if(r){S.rk=r.dataset.rk;render();return}
  const h=e.target.closest('th[data-tb]');if(h){const id=h.dataset.tb,k=h.dataset.k,o=S.ord[id]||{k:'at',d:-1};S.ord[id]={k,d:o.k===k?-o.d:(k==='nome'?1:-1)};render()}
