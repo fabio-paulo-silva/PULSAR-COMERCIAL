@@ -388,6 +388,57 @@ def diarizacao_do_mes(ini, canal):
     return d[["loja", "data", "meta", "loja_nome"]], arq
 
 
+def peso_rede_do_mes(ini, coluna):
+    """Peso de cada dia na rede para o mês, se houver em Metas/ um arquivo com "PESO" e o nome do mês
+    (ex.: "Peso Diário Rede Dezembro 2026.xlsx", colunas DATA, "PESO % VAREJO", "PESO % VD")."""
+    mes = normalizar(MESES_PT[ini.month - 1])
+    arqs = [a for a in PASTA_METAS.glob("*.xlsx") if not a.name.startswith("~$")
+            and "PESO" in normalizar(a.name) and mes in normalizar(a.name)]
+    if not arqs:
+        return None, None
+    arq = max(arqs, key=lambda a: a.stat().st_mtime)
+    d = ler_excel(arq)
+    cols = {normalizar(c): c for c in d.columns}
+    c_data = next((c for k, c in cols.items() if k.startswith("DATA")), None)
+    c_peso = next((c for k, c in cols.items() if k.replace(" ", "") == normalizar(coluna).replace(" ", "")), None)
+    if c_data is None or c_peso is None:
+        return None, None
+    d = d[[c_data, c_peso]].dropna()
+    d[c_data] = pd.to_datetime(d[c_data], errors="coerce")
+    d = d[(d[c_data].dt.year == ini.year) & (d[c_data].dt.month == ini.month)]
+    w = pd.to_numeric(d[c_peso], errors="coerce").fillna(0)
+    return pd.Series(w.values, index=d[c_data].dt.normalize()), arq
+
+
+def ajustar_peso_rede(metas, ini, coluna):
+    """Mantém o desenho de cada loja (dias zerados continuam zero) e reescala para que a soma da rede em cada dia siga o peso
+    novo, sem mudar a meta do mês de nenhuma loja (ajuste proporcional iterativo em linhas e colunas)."""
+    w, arq = peso_rede_do_mes(ini, coluna)
+    if w is None or metas.empty:
+        return metas
+    import numpy as np
+    m = metas.copy()
+    m["data"] = pd.to_datetime(m["data"]).dt.normalize()
+    pv = m.pivot_table(index="loja", columns="data", values="meta", aggfunc="sum", fill_value=0.0)
+    alvo_loja = pv.sum(axis=1).values
+    X = pv.values.astype(float)
+    aberto = X.sum(axis=0) > 0
+    wd = w.reindex(pv.columns).fillna(0).values * aberto       # dia sem nenhuma loja com meta não recebe peso
+    if wd.sum() <= 0:
+        return metas
+    alvo_dia = wd / wd.sum() * alvo_loja.sum()
+    for _ in range(300):
+        col = X.sum(axis=0); X *= np.divide(alvo_dia, col, out=np.ones_like(col), where=col > 0)
+        lin = X.sum(axis=1); X *= np.divide(alvo_loja, lin, out=np.ones_like(lin), where=lin > 0)[:, None]
+    desvio = np.abs(X.sum(axis=0) - alvo_dia).max()
+    longo = pd.DataFrame(X, index=pv.index, columns=pv.columns).stack().rename("meta").reset_index()
+    nomes = m.groupby("loja")["loja_nome"].first() if "loja_nome" in m.columns else None
+    if nomes is not None:
+        longo["loja_nome"] = longo["loja"].map(nomes)
+    print(f"  Peso dos dias na rede: {arq.name} ({coluna}); desenho de cada loja mantido, maior diferença de um dia R$ {desvio:,.0f}")
+    return longo
+
+
 def diarizar(diaria: pd.DataFrame, mensal: pd.Series, info: pd.DataFrame) -> pd.DataFrame:
     """Distribui a meta mensal nova pelos dias com o mesmo formato da meta diarizada.
 
@@ -626,6 +677,7 @@ def main(alvo=None, saida_arq=None):
               + (f"; pela praça: {', '.join(sem_forma)}" if sem_forma else ""))
     centros = ler_centros()
     metas = sem_domingo(metas, centros, lojas_forma)
+    metas = ajustar_peso_rede(metas, ini_mes, "PESO % VAREJO")
     meta_cons, arq_mc = ler_meta_consultores(ini_mes.month)
     meta_cons, sem_nome = ligar_por_nome(meta_cons, vendas)
     if meta_cons is not None:

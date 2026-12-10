@@ -79,7 +79,7 @@ def metas_varejo(ini, fim, centros):
         print(f"  Metas Varejo: {arq.name} (R$ {meta_mes.sum():,.0f}), diarizadas pelo formato de {p.ARQ_METAS.name}")
     else:
         print(f"  Metas Varejo: {p.ARQ_METAS.name} (R$ {m['meta'].sum():,.0f})")
-    return p.sem_domingo(m, centros, lojas_forma)
+    return p.ajustar_peso_rede(p.sem_domingo(m, centros, lojas_forma), ini, "PESO % VAREJO")
 
 
 ARQ_DIARIZACAO_VD = p.BASE / "Metas" / "Diarização_VD.xlsx"
@@ -123,6 +123,7 @@ def metas_vd(ini, fim):
         break
     if mensal is None:
         print(f"  Metas VD: {ARQ_DIARIZACAO_VD.name} (R$ {m['meta'].sum():,.0f}), sem meta mensal do VD para o mês")
+    m = p.ajustar_peso_rede(m, ini, "PESO % VD")
     return {(l, d.strftime("%Y-%m-%d")): float(v) for l, d, v in zip(m["loja"], m["data"], m["meta"])}
 
 
