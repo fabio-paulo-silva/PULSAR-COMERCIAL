@@ -750,6 +750,7 @@ function tabelaCons(){
   {k:'meta',t:M_?'Meta do mês':'Meta do dia',r:1,v:r=>r.meta,h:r=>r.meta>0?brl(r.meta):SEMMETA,tot:rs=>brl(T(rs,'meta'))},
   {k:'real',t:'Realizado',r:1,v:r=>r.real,h:r=>`<b>${brl(r.real)}</b>`,tot:rs=>brl(T(rs,'real'))},
   {k:'at',t:'% Ating.',r:1,v:r=>r.meta>0?r.real/r.meta:null,h:r=>r.meta>0?atCel(r.real,r.meta):TRACO,tot:rs=>comMeta(rs).length?atCel(T(comMeta(rs),'real'),T(comMeta(rs),'meta')):TRACO},
+  {k:'bol',t:'Boletos',r:1,v:r=>r.bol,h:r=>fx(r.bol),tot:rs=>fx(T(rs,'bol'))},
   {k:'bm',t:'BM',r:1,v:r=>r.bol?r.real/r.bol:null,h:r=>r.bol?brl(r.real/r.bol,2):TRACO,tot:rs=>T(rs,'bol')?brl(T(rs,'real')/T(rs,'bol'),2):TRACO},
   {k:'ipb',t:'I/B',r:1,v:r=>r.bol?r.it/r.bol:null,h:r=>r.bol?fx(r.it/r.bol,2):TRACO,tot:rs=>T(rs,'bol')?fx(T(rs,'it')/T(rs,'bol'),2):TRACO},
   {k:'b1',t:'% B1',r:1,v:r=>r.bol?r.b1/r.bol:null,h:r=>r.bol?pct(r.b1/r.bol,1):TRACO,tot:rs=>T(rs,'bol')?pct(T(rs,'b1')/T(rs,'bol'),1):TRACO},
