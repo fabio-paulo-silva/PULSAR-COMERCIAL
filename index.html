@@ -504,6 +504,7 @@ td.hp{background:oklch(0.76 0.19 152 / .1)} td.hn{background:oklch(0.58 0.21 22 
 .mover span{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--muted-fg)}
 .mover b{font-family:var(--font-display);font-size:18px;font-variant-numeric:tabular-nums}
 .mover small{width:100%;font-size:12px;color:var(--muted-fg)}
+.mover small.nec{font-size:13px;font-weight:700;color:var(--foreground)}
 .do .blt{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted-fg)}
 .do .blt .t{font-weight:700;color:var(--foreground)}
 .mover small b{display:inline;font-family:inherit;font-size:inherit;font-weight:800;color:var(--foreground)}
@@ -1619,6 +1620,15 @@ function calcBmMax(){
  lojas.forEach(l=>{if(/^qdb/i.test(l.nome))return;const rf=l.ref||{},b=sum(l.bol)+(rf.bol||0);if(b<200)return;const v=(sum(l.rec)+(rf.rec||0))/b,c=l.cluster||'—';
   if(!BMMAX[c]||v>BMMAX[c].v)BMMAX[c]={v,loja:l}});
 }
+// BM necessário dividido em IPB e preço médio: parte da proporção atual da loja e respeita as faixas
+// IPB entre 2 e 3 e preço médio entre R$ 65 e R$ 79 (BM fora de R$ 130 a R$ 237 fica no limite mais próximo)
+const IPB_FAIXA=[2,3],PM_FAIXA=[65,79],faixa=(v,[a,b])=>Math.min(b,Math.max(a,v));
+function dividirBM(bm,ipbAt,pmAt){
+ const kk=ipbAt&&pmAt?Math.sqrt(bm/(ipbAt*pmAt)):1;
+ let ipb=faixa(ipbAt?ipbAt*kk:2.5,IPB_FAIXA),pm=bm/ipb;
+ if(pm>PM_FAIXA[1]){pm=PM_FAIXA[1];ipb=faixa(bm/pm,IPB_FAIXA)}else if(pm<PM_FAIXA[0]){pm=PM_FAIXA[0];ipb=faixa(bm/pm,IPB_FAIXA)}
+ return{ipb,pm:faixa(bm/ipb,PM_FAIXA)};
+}
 const bmMax=l=>{const x=BMMAX[l.cluster||'—'];return x?x:{v:Infinity,loja:null}};
 // Mesmo dia da semana da mesma semana do ano passado: 364 dias antes (14/10/2026, quarta = 15/10/2025, quarta).
 // Sem 29/02 no meio, é o dia seguinte do calendário do ano passado. Fora do mês do arquivo do ano passado: sem base.
@@ -1638,9 +1648,9 @@ function decisao(l){
   if(need<=teto){const alvo=Math.max(need,bolAA);
    return{...base,k:'bol',g:'fluxo',alvo,atual:base.bol7,cresc:alvo/bolAA-1,meta:`Meta: ${FMT.bol(alvo)} hoje`}}
   // BM acima do maior BM do cluster: os boletos sobem até o BM ficar nesse máximo
-  const mx=bmMax(l),bolN=Math.max(teto,m.hoje/mx.v),bmN=m.hoje/bolN,kk=m.ipb&&m.pm?Math.sqrt(bmN/(m.ipb*m.pm)):1;
-  return{...base,k:'bm',g:'bmsaud',alvo:bmN,bolTeto:bolN,cresc,limBM:bolN>teto+.5,bmMax:mx,ipbN:m.ipb*kk,pmN:m.pm*kk,atual:m.bm,
-   meta:`Meta: BM ${brl(bmN)} hoje (${fx(bolN)} boletos, IPB ${fx(m.ipb*kk,2)}, PM ${brl(m.pm*kk,2)})`};
+  const mx=bmMax(l),bolN=Math.max(teto,m.hoje/mx.v),bmN=m.hoje/bolN,dv=dividirBM(bmN,m.ipb,m.pm);
+  return{...base,k:'bm',g:'bmsaud',alvo:bmN,bolTeto:bolN,cresc,limBM:bolN>teto+.5,bmMax:mx,ipbN:dv.ipb,pmN:dv.pm,atual:m.bm,
+   meta:`Meta: BM ${brl(bmN)} hoje (${fx(bolN)} boletos, IPB ${fx(dv.ipb,2)}, PM ${brl(dv.pm,2)})`};
  }
  // Sem ano passado (loja nova ou fim do mês): o indicador abaixo do alvo que mais tira receita
  const ALVO={bol:alvosHoje(m).b,ipb:m.ipbAlvo,pm:m.pmAlvo},ATU={bol:base.bol7,ipb:m.ipb,pm:m.pm},peso={bol:m.iBol,ipb:m.iIpb,pm:m.iPm};
@@ -1656,13 +1666,14 @@ function necessarioHoje(ls,a){
   const bm=m.bmAlvoV||m.bm,need=bm?m.hoje/bm:0,aa=dA&&l.aa?l.aa.bol[dA-1]:0;
   // mesma regra do "Garantir": até +30% sobre o ano passado; BM no máximo o maior do cluster (acima disso, mais boletos)
   bol+=Math.max(aa>0?Math.min(Math.max(need,aa),aa*(1+CRESC_MAX_BOL)):need,m.hoje/bmMax(l).v);soma+=m.hoje});
- const bm=bol?soma/bol:(a.bmAlvoV||a.bm),kk=a.ipb&&a.pm?Math.sqrt(bm/(a.ipb*a.pm)):1;
- return{bol:bm?a.hoje/bm:0,bm,ipb:a.ipb*kk,pm:a.pm*kk};
+ const bm=bol?soma/bol:(a.bmAlvoV||a.bm),dv=dividirBM(bm,a.ipb,a.pm);
+ return{bol:bm?a.hoje/bm:0,bm,ipb:dv.ipb,pm:dv.pm};
 }
 // Bloco "Garantir": o número de hoje e a base de comparação
 function garantirHTML(d){
  const m=M[d.loja.id],aa=d.bolAA>0?` vs ${fx(d.bolAA)} na ${dataAA()}`:'';
- if(d.k==='bol')return `<div class="mover"><span>Garantir</span><b>${FMT.bol(d.alvo)}</b><small>${d.bolAA>0?(d.cresc>.005?`${pct(d.cresc,0,true)}${aa}`:`no mínimo o mesmo da ${dataAA()} (a meta de hoje pede menos)`):`alvo pela meta e o BM alvo`} · média dos últimos 7 dias: ${fx(d.bol7)}</small></div>`;
+ if(d.k==='bol'){const bm=d.alvo?m.hoje/d.alvo:0,dv=dividirBM(bm,m.ipb,m.pm);
+  return `<div class="mover"><span>Garantir</span><b>${FMT.bol(d.alvo)} · BM ${brl(bm)}</b><small class="nec">BM necessário ${brl(bm)} (IPB ${fx(dv.ipb,2)} · PM ${brl(dv.pm,2)}) · hoje BM ${brl(m.bm)}, IPB ${fx(m.ipb,2)}, PM ${brl(m.pm,2)}</small><small>${d.bolAA>0?(d.cresc>.005?`${pct(d.cresc,0,true)}${aa}`:`no mínimo o mesmo da ${dataAA()} (a meta de hoje pede menos)`):`alvo pela meta e o BM alvo`} · média dos últimos 7 dias: ${fx(d.bol7)}</small></div>`}
  if(d.k==='bm')return `<div class="mover"><span>Garantir</span><b>${FMT.bol(d.bolTeto)} · BM ${brl(d.alvo)}</b><small>A meta pede ${pct(d.cresc,0,true)} de boletos${aa}. ${d.limBM?`O maior BM do cluster ${esc(nomeCluster(d.loja.cluster).toLowerCase())} é ${brl(d.bmMax.v)} (${esc(d.bmMax.loja.nome)}); com ele, a meta vira ${fx(d.bolTeto)} boletos (${pct(d.bolTeto/d.bolAA-1,0,true)})`:`Boletos até +${pct(CRESC_MAX_BOL)}; o resto vem do boleto médio`}: <b>IPB ${fx(d.ipbN,2)}</b> (hoje ${fx(m.ipb,2)}) e <b>PM ${brl(d.pmN,2)}</b> (hoje ${brl(m.pm,2)}).</small></div>`;
  return `<div class="mover"><span>Garantir</span><b>${FMT[d.k](d.alvo)}</b><small>no período: ${FMT[d.k](d.atual)}</small></div>`;
 }
