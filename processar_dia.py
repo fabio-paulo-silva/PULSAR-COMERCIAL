@@ -161,7 +161,7 @@ RECEITA_DIA = "Receita liquida (-) trocas"   # realizado do Acompanhamento Diár
 def cupons_agregados(arq):
     """Cupons efetivados de um export (por cupom) -> dia x loja x consultor: receita (−) trocas, boletos, itens e B1.
     Mesmas regras do painel (brinde abaixo de R$ 1 fora dos boletos; sacola fora dos itens). Cache até o arquivo mudar."""
-    cache = p.PASTA_CACHE / f"dia_{arq.stem}_v1.pkl"
+    cache = p.PASTA_CACHE / f"dia_{arq.stem}_v2.pkl"   # v2: + BT, BP e elegíveis ao BP
     chave = (arq.stat().st_size, int(arq.stat().st_mtime))
     if cache.exists():
         try:
@@ -175,14 +175,18 @@ def cupons_agregados(arq):
         return None   # formato antigo (item a item): fica com o fechamento do painel
     v = p.ler_excel(arq, usecols=cols)
     v = v[v["Status cupom"] == "Efetivado"]
-    sacola = v["Campanhas"].fillna("").astype(str).str.upper().str.contains("SACOLA")
+    camp = v["Campanhas"].fillna("").astype(str).str.upper()
+    sacola = camp.str.contains("SACOLA")
     itens = (v["Qtd itens"] - sacola.astype(int)).clip(lower=0)
     venda = v[RECEITA_DIA] >= p.LIMITE_BRINDE
     df = pd.DataFrame({"dia": pd.to_datetime(v["Data"], format="%d/%m/%Y").dt.strftime("%Y-%m-%d"),
                        "loja": v["Loja"].map(pb.cod).replace(pb.SOMAR_EM),
                        "consultor": v["Consultores"].fillna("").astype(str).str.strip(),
-                       "rec": v[RECEITA_DIA], "bol": venda.astype(int), "it": itens.where(venda, 0), "b1": (venda & (itens <= 1)).astype(int)})
-    df = df.groupby(["dia", "loja", "consultor"], as_index=False)[["rec", "bol", "it", "b1"]].sum()
+                       "rec": v[RECEITA_DIA], "bol": venda.astype(int), "it": itens.where(venda, 0), "b1": (venda & (itens <= 1)).astype(int),
+                       "bt": (venda & camp.str.contains("BOLETO TURBINADO")).astype(int),
+                       "bp": (venda & camp.str.contains("BOLETO PROMOCIONAL")).astype(int),
+                       "bpe": (venda & (v[RECEITA_DIA] >= p.SARRAFO_BP)).astype(int)})
+    df = df.groupby(["dia", "loja", "consultor"], as_index=False)[["rec", "bol", "it", "b1", "bt", "bp", "bpe"]].sum()
     p.PASTA_CACHE.mkdir(exist_ok=True)
     pd.to_pickle((chave, df), cache)
     return df
@@ -250,8 +254,9 @@ def consultores_mes(ini, dias_mes, por_dia=None):
             if cod in ("", "0") or "SEM CONSULTOR" in str(r.consultor).upper():
                 continue
             i = f"{cod}@{r.loja}"
-            x = real.setdefault((i, d), [0.0, 0, 0])
-            x[0] += float(r.rec); x[1] += int(r.bol); x[2] += int(r.it)
+            x = real.setdefault((i, d), [0.0, 0, 0, 0, 0, 0, 0])
+            for j, k in enumerate(("rec", "bol", "it", "b1", "bt", "bp", "bpe")):
+                x[j] += float(getattr(r, k)) if j == 0 else int(getattr(r, k))
             info.setdefault(i, [p.nome_curto(nome or r.consultor), str(r.loja)])
             completo.setdefault((str(r.loja), p.normalizar(nome)), i)
     linhas = []
@@ -263,20 +268,21 @@ def consultores_mes(ini, dias_mes, por_dia=None):
             if cod:
                 c = {**c, "id": cod}
         info[c["id"]] = [c["nome"], c["loja"]]
-        meta, rec, bol, it = c.get("meta") or [], c.get("rec") or [], c.get("bol") or [], c.get("it") or []
+        meta, rec = c.get("meta") or [], c.get("rec") or []
+        ser = lambda nome, k: float((c.get(nome) or [])[k]) if k < len(c.get(nome) or []) else 0
         for k, d in enumerate(dias_mes):
             m = meta[k] if k < len(meta) else 0
             if (c["id"], d) in real:
-                r, b, n = real.pop((c["id"], d))
+                x = real.pop((c["id"], d))
             elif d not in por_dia and d <= ontem and k < len(rec):   # dia sem export de cupons: fechamento do painel
-                r, b, n = rec[k], bol[k] if k < len(bol) else 0, it[k] if k < len(it) else 0
+                x = [rec[k]] + [ser(n, k) for n in ("bol", "it", "b1", "bt", "bp", "bpe")]
             else:
-                r = b = n = 0
-            if m or r:
-                linhas.append([c["id"], d, round(float(m), 2), round(float(r), 2), int(b), int(n)])
-    for (i, d), (r, b, n) in real.items():    # quem vendeu e ainda não está no painel do mês
-        if r:
-            linhas.append([i, d, 0.0, round(r, 2), b, n])
+                x = [0] * 7
+            if m or x[0]:
+                linhas.append([c["id"], d, round(float(m), 2), round(float(x[0]), 2)] + [int(v) for v in x[1:]])
+    for (i, d), x in real.items():    # quem vendeu e ainda não está no painel do mês
+        if x[0]:
+            linhas.append([i, d, 0.0, round(x[0], 2)] + [int(v) for v in x[1:]])
     return {"info": info, "linhas": linhas}
 
 
