@@ -1641,13 +1641,14 @@ const bmMax=l=>{const x=BMMAX[l.cluster||'—'];return x?x:{v:Infinity,loja:null
 const diaAA=()=>TODAY+1<=DAYS?TODAY+1:null;
 const dataAA=()=>{const d=diaAA();if(!d)return '';const x=new Date(ANO-1,MES,d);return `${['dom','seg','ter','qua','qui','sex','sáb'][x.getDay()]} ${pad(d)}/${pad(MES+1)}/${String(ANO-1).slice(2)}`};
 let DEC=[];
-function decisao(l){
+// forcar: loja no ritmo também recebe o direcional (Garantir, BM, I/P, preço médio), marcada como ok (verde)
+function decisao(l,forcar){
  const m=M[l.id],mh=TODAY<=DAYS?l.meta[TODAY-1]:0;if(!(mh>0))return null;
  const rr=ritmoRecente(l),esp=mh*rr;let valor=m.hoje-esp,ref='meta';
  if(valor<=0&&m.aa.ok&&m.aa.d.rec<=-.08&&l.aa){const v=l.aa.rec[TODAY-1]||0;if(v>esp){valor=v-esp;ref='aa'}}
- if(valor<=0)return null;
+ let ok=false;if(valor<=0){if(!forcar)return null;ok=true;valor=0;ref='meta'}
  const bm=m.bmAlvoV||m.bm,need=bm?m.hoje/bm:0,dA=diaAA(),bolAA=dA&&l.aa?l.aa.bol[dA-1]:0;
- const base={loja:l,valor,ref,esp,rr,bolAA,bol7:bolRecente(l)};
+ const base={loja:l,valor,ref,esp,rr,bolAA,bol7:bolRecente(l),ok};
  // Com base do ano passado: boletos crescem até 30% sobre o mesmo dia da semana; o resto vem do boleto médio (IPB e PM)
  if(bolAA>0){
   const teto=bolAA*(1+CRESC_MAX_BOL),cresc=need/bolAA-1;
@@ -1659,7 +1660,7 @@ function decisao(l){
    meta:`Meta: BM ${brl(bmN)} hoje (${fx(bolN)} boletos, IPB ${fx(dv.ipb,2)}, PM ${brl(dv.pm,2)})`};
  }
  // Sem ano passado (loja nova ou fim do mês): o indicador abaixo do alvo que mais tira receita
- const ALVO={bol:bolPelaFaixa(m.hoje,alvosHoje(m).b),ipb:m.ipbAlvo,pm:m.pmAlvo},ATU={bol:base.bol7,ipb:m.ipb,pm:m.pm},peso={bol:m.iBol,ipb:m.iIpb,pm:m.iPm};
+ const ALVO={bol:bolPelaFaixa(m.hoje,alvosHoje(m).b),ipb:m.ipbAlvo?faixa(m.ipbAlvo,IPB_FAIXA):0,pm:m.pmAlvo?faixa(m.pmAlvo,PM_FAIXA):0},ATU={bol:base.bol7,ipb:m.ipb,pm:m.pm},peso={bol:m.iBol,ipb:m.iIpb,pm:m.iPm};
  const abaixo=['bol','ipb','pm'].filter(x=>ALVO[x]>0&&ATU[x]<ALVO[x]);
  const k=abaixo.length?abaixo.sort((p,q)=>peso[p]-peso[q])[0]:['bol','ipb','pm'].sort((p,q)=>ATU[p]/ALVO[p]-ATU[q]/ALVO[q])[0];
  return{...base,k,g:IND[k].g,alvo:ALVO[k],atual:ATU[k],meta:`Meta: ${FMT[k](ALVO[k])} hoje`};
@@ -1693,7 +1694,7 @@ function comoDecisao(d){
  const lista=[...(bol?ACOES_BOL:[]),...(ipb?ACOES_IPB:[])];
  return{html,tipo:bol?'Calçada Perfumada':'BT e BP no fechamento',txt:lista.join(' · ')};
 }
-const sevDec=d=>{const r=d.valor/(M[d.loja.id].hoje||1);return r>=.25?'crit':r>=.1?'alto':'medio'};
+const sevDec=d=>{if(d.ok)return 'pos';const r=d.valor/(M[d.loja.id].hoje||1);return r>=.25?'crit':r>=.1?'alto':'medio'};
 const acaoHoje=l=>acoesMes().some(x=>x.dia===TODAY&&x.loja===l.id);
 function decCard(d,n){
  const l=d.loja,m=M[l.id],ok=acaoHoje(l),px=puxamBaixo(l.id),cm=comoDecisao(d),i=DEC.indexOf(d);
@@ -1702,7 +1703,7 @@ function decCard(d,n){
  if(m.b1c&&m.b1c.gap>.01)linhas.push(`<p>${fraseB1(m.b1c,l)}</p>`);
  return `<article class="card act ${sevDec(d)} fade dec">
   <div class="hd"><div class="l"><span class="num">${n}</span><span class="tag">${esc(l.gestor)}</span>${ok?`<span class="status-do ok">${ic('circle-check')}Ação registrada hoje</span>`:''}</div>
-   <div class="imp"><b>${kbrl(d.valor)}</b><small>em risco hoje</small></div></div>
+   ${d.ok?`<span class="sev pos">${ic('circle-check')}No ritmo</span>`:`<div class="imp"><b>${kbrl(d.valor)}</b><small>em risco hoje</small></div>`}</div>
   <h3>${ic('store')}${esc(l.nome)}</h3>
   <p class="head">Vender ${kbrl(m.hoje)} ${ehPassado()||ehFuturo()?'em '+dd(REF):'hoje'}</p>
   ${ehPassado()?(r=>`<p class="real">Fez <b class="${r>=m.hoje?'c-ok':'c-bad'}">${kbrl(r)}</b> no dia · ${pct(m.hoje?r/m.hoje:0)} do objetivo</p>`)(realDia([l])):''}
@@ -1729,12 +1730,12 @@ function okCard(l){
 }
 // Linha compacta (lojas além das 3 primeiras)
 const decLinha=d=>{const l=d.loja,i=DEC.indexOf(d);
- return `<div class="nx"><span class="sev ${sevDec(d)}" style="padding:3px 6px">${ic(d.k==='bol'?'receipt':d.k==='pm'?'tag':'shopping-bag')}</span><div><b>${esc(l.nome)} · garantir ${d.k==='bm'?`${FMT.bol(d.bolTeto)} e BM ${brl(d.alvo)}`:FMT[d.k](d.alvo)}</b><span>${kbrl(d.valor)} em risco hoje · vender ${kbrl(M[l.id].hoje)}${l.gestor?' · '+esc(l.gestor):''}</span></div>${acaoHoje(l)?`<span class="done">${ic('circle-check')}</span>`:`<button class="btn sm" data-dec="${i}">Registrar ação</button>`}</div>`};
+ return `<div class="nx"><span class="sev ${sevDec(d)}" style="padding:3px 6px">${ic(d.k==='bol'?'receipt':d.k==='pm'?'tag':'shopping-bag')}</span><div><b>${esc(l.nome)} · garantir ${d.k==='bm'?`${FMT.bol(d.bolTeto)} e BM ${brl(d.alvo)}`:FMT[d.k](d.alvo)}</b><span>${d.ok?'<b class="c-ok">no ritmo</b>':kbrl(d.valor)+' em risco hoje'} · vender ${kbrl(M[l.id].hoje)}${l.gestor?' · '+esc(l.gestor):''}</span></div>${acaoHoje(l)?`<span class="done">${ic('circle-check')}</span>`:`<button class="btn sm" data-dec="${i}">Registrar ação</button>`}</div>`};
 // Rede, regional ou praça: quais GVOs estão fora do trilho
 function gvoHTML(ls){
  const g={};ls.forEach(l=>{const k=l.gestor||'Sem gestor',m=M[l.id],x=g[k]=g[k]||{n:0,rec:0,ate:0,risco:0,nr:0,hoje:0,ontem:0,sem:0};
   x.n++;x.rec+=sum(l.rec);x.ate+=sum(l.meta.slice(0,LAST));
-  const d=DEC.find(z=>z.loja===l);if(d){x.risco+=d.valor;x.nr++;if(!acoesMes().some(a=>a.loja===l.id&&a.dia>=TODAY-2))x.sem++}
+  const d=DEC.find(z=>z.loja===l);if(d&&!d.ok){x.risco+=d.valor;x.nr++;if(!acoesMes().some(a=>a.loja===l.id&&a.dia>=TODAY-2))x.sem++}
   x.hoje+=acoesMes().filter(a=>a.loja===l.id&&a.dia===TODAY).length;x.ontem+=acoesMes().filter(a=>a.loja===l.id&&a.dia===LAST).length});
  const rows=Object.entries(g).sort((a,b)=>b[1].risco-a[1].risco);
  return `<div class="card"><div class="card-hd"><div><h2>GVOs: quem está fora do trilho</h2><p>Ordenado por R$ em risco hoje · clique para ver as lojas do GVO</p></div><span class="icchip t-accent">${ic('users')}</span></div>
@@ -1750,18 +1751,20 @@ const mesFechado=()=>TODAY>DAYS;
 const avisoMesFechado=()=>`<section class="sec"><div class="card pad"><h2 style="font-size:18px">${MESES[MES][0].toUpperCase()+MESES[MES].slice(1)} de ${ANO} já fechou</h2><p class="mf">Escolha um dia de ${MESES[MES]} no filtro <b>Dia</b> para ver os objetivos daquele dia e o que foi feito. Com o mês inteiro, use Consultores, Lojas e Entender.</p></div></section>`;
 function vHoje(ls,cs,a){
  if(mesFechado()){$('view').innerHTML=avisoMesFechado();return}
- DEC=ls.map(decisao).filter(Boolean).sort((x,y)=>y.valor-x.valor);
- const nv=NIVEL(),ids=new Set(ls.map(l=>l.id)),top=DEC.slice(0,3),resto=DEC.slice(3);
- const titulo={loja:'O que fazer hoje',gvo:'Suas 3 lojas de hoje',rede:'As 3 lojas de hoje'}[nv];
- const sub={loja:'Uma meta e um indicador para mover',gvo:`${DEC.length} de ${ls.length} lojas com venda em risco hoje · total ${kbrl(sum(DEC.map(d=>d.valor)))}`,
-  rede:`${DEC.length} de ${ls.length} lojas com venda em risco hoje · total ${kbrl(sum(DEC.map(d=>d.valor)))}`}[nv];
+ // todas as lojas recebem o direcional: primeiro as em risco (mais crítica primeiro, vermelho), no fim as no ritmo (verde)
+ DEC=ls.map(l=>decisao(l,true)).filter(Boolean).sort((x,y)=>(x.ok-y.ok)||(y.valor-x.valor)||(x.rr-y.rr));
+ const risco=DEC.filter(d=>!d.ok),filtrado=S.reg||S.praca||S.gvo;
+ const nv=NIVEL(),ids=new Set(ls.map(l=>l.id)),top=filtrado?DEC:DEC.slice(0,3),resto=filtrado?[]:DEC.slice(3);
+ const titulo={loja:'O que fazer hoje',gvo:'As lojas de hoje',rede:filtrado?'As lojas de hoje':'As 3 lojas de hoje'}[nv];
+ const resumo=`${risco.length} de ${ls.length} lojas com venda em risco hoje · total ${kbrl(sum(risco.map(d=>d.valor)))} · ${DEC.length-risco.length} no ritmo`;
+ const sub={loja:'Uma meta e um indicador para mover',gvo:resumo,rede:resumo}[nv];
  const lj=nv==='loja'?lojaById(S.loja):null;
  $('view').innerHTML=`<section class="sec">
   <p class="visao">${ic(nv==='loja'?'store':nv==='gvo'?'user-round':'map')}Visão ${nv==='loja'?'do gerente da loja':nv==='gvo'?'do GVO':'da rede, regional e praça'} · ${esc(lj?lj.nome:S.gvo||S.praca||S.reg||'todas as lojas')}</p>
   ${placarHTML(ls)}
   <div class="plan-hd"><div><h2>${titulo}</h2><p>${sub}</p></div></div>
   <div class="acts3">${lj?(DEC[0]?decCard(DEC[0],1):okCard(lj)):top.map((d,n)=>decCard(d,n+1)).join('')||'<p class="empty">Nenhuma loja com venda em risco hoje. Reconheça o time.</p>'}</div>
-  ${!lj&&resto.length?`<details class="card" ${nv==='gvo'?'open':''}><summary class="card-hd" style="cursor:pointer"><div><h2>Demais lojas em risco (${resto.length})</h2></div></summary><div class="next">${resto.slice(0,nv==='gvo'?40:15).map(decLinha).join('')}</div></details>`:''}
+  ${!lj&&resto.length?`<details class="card"><summary class="card-hd" style="cursor:pointer"><div><h2>Demais lojas (${resto.length})</h2></div></summary><div class="next">${resto.map(decLinha).join('')}</div></details>`:''}
   ${metaDiaHTML(a)}
   ${constHTML(ls)}
   ${nv==='rede'?gvoHTML(ls):''}
