@@ -22,7 +22,6 @@ Curva do dia (quanto se vende em cada hora), por canal (Varejo ainda separa shop
 Projeção do dia: igual à da Beauty Week, com A = atingimento dos dias já fechados do mês.
 """
 import json
-import re
 from datetime import date, datetime
 
 import pandas as pd
@@ -288,84 +287,6 @@ def consultores_mes(ini, dias_mes, por_dia=None):
     return {"info": info, "linhas": linhas}
 
 
-# ---------------------------------------------------------------- comparação com o ano anterior
-DATAS_FIXAS = {"12-24", "12-25", "12-31"}   # comparadas com o mesmo dia do calendário; os demais dias, com o mesmo dia da semana
-
-
-def dia_ano_anterior(d):
-    """Dia equivalente do ano anterior: mesmo dia da semana (364 dias antes; 11/12/2026 = 12/12/2025);
-    nas datas fixas (24, 25 e 31/12), o mesmo dia do calendário."""
-    t = pd.Timestamp(d)
-    if d[5:] in DATAS_FIXAS:
-        return t.replace(year=t.year - 1).strftime("%Y-%m-%d")
-    return (t - pd.Timedelta(days=364)).strftime("%Y-%m-%d")
-
-
-def _cache_aa(nome, arqs, ler):
-    chave = "|".join(f"{a.name}:{a.stat().st_size}:{int(a.stat().st_mtime)}" for a in arqs)
-    cache = p.PASTA_CACHE / f"dia_aa_{nome}.pkl"
-    if cache.exists():
-        try:
-            k, df = pd.read_pickle(cache)
-            if k == chave:
-                return df
-        except Exception:
-            pass
-    df = pd.concat([ler(a) for a in arqs], ignore_index=True).groupby(["loja", "dia", "h"], as_index=False)["v"].sum()
-    p.PASTA_CACHE.mkdir(exist_ok=True)
-    pd.to_pickle((chave, df), cache)
-    return df
-
-
-def ano_anterior(ini):
-    """Venda do ano anterior por loja, dia e hora (Varejo: cupons, receita líquida (−) trocas; VD: pedidos com NF)
-    para os meses que a comparação usa (o mês e o anterior, por causa dos 364 dias)."""
-    alvos = {(ini.year - 1, ini.month), ((ini - pd.Timedelta(days=1)).year - 1, (ini - pd.Timedelta(days=1)).month)}
-    vistos, cup = set(), []
-    for a in sorted(list(p.PASTA_VENDAS.rglob("cupom_venda*.xlsx")) + list(p.PASTA_VENDAS.rglob("cupom_venda*.csv"))):
-        if a.name.startswith("~$") or "Hoje" in a.parts or p.mes_do_arquivo(a) not in alvos or a.name in vistos:
-            continue
-        vistos.add(a.name); cup.append(a)
-    def ler_v(a):
-        v = p.ler_excel(a, usecols=["Loja", "Data", "Hora", "Status cupom", RECEITA_DIA])
-        v = v[v["Status cupom"] == "Efetivado"]
-        return pd.DataFrame({"loja": v["Loja"].map(pb.cod).replace(pb.SOMAR_EM),
-                             "dia": pd.to_datetime(v["Data"], format="%d/%m/%Y").dt.strftime("%Y-%m-%d"),
-                             "h": pd.to_numeric(v["Hora"].astype(str).str.slice(0, 2), errors="coerce").fillna(0).astype(int),
-                             "v": v[RECEITA_DIA]})
-    ped = []
-    for a in sorted(p.PASTA_VENDAS.rglob("pedidos_nf_emitida*.xlsx")):
-        m = re.search(r"(\d{2})\.(\d{2})\.(\d{4})", a.name)
-        if m and (int(m[3]), int(m[2])) in alvos and not a.name.startswith("~$"):
-            ped.append(a)
-    def ler_d(a):
-        v = pb.ler_pedidos(a)
-        v = v[v["DetalheSituaçãoComercial"].astype(str).str.strip().str.upper() != pb.CANCELADO_VD]
-        aut = pd.to_datetime(v["DataAutorizaçãoFaturamento"], format="%d/%m/%Y %H:%M", errors="coerce")
-        return pd.DataFrame({"loja": v["EstruturaPai"].map(pb.cod).fillna(v["CanalDistribuicao"].map(pb.cod)).replace(pb.SOMAR_EM),
-                             "dia": pd.to_datetime(v["DataFaturamento"], format="%d/%m/%Y", errors="coerce").dt.strftime("%Y-%m-%d"),
-                             "h": aut.dt.hour.fillna(0).astype(int), "v": v["ValorPedido"]})
-    out = {}
-    if cup:
-        out["varejo"] = _cache_aa(f"varejo_{ini:%Y%m}", cup, ler_v)
-        print(f"  Ano anterior Varejo: {', '.join(a.name for a in cup)}")
-    if ped:
-        out["vd"] = _cache_aa(f"vd_{ini:%Y%m}", ped, ler_d)
-        print(f"  Ano anterior VD: {', '.join(a.name for a in ped)}")
-    return out
-
-
-def marcar_ano_anterior(ls, aa, ultimo):
-    """aa = venda do dia equivalente do ano anterior (dia inteiro)."""
-    if aa is None or aa.empty:
-        return
-    tot = aa.groupby(["loja", "dia"])["v"].sum()
-    for x in ls:
-        k = (x["id"], dia_ano_anterior(x["dia"]))
-        if k in tot.index:
-            x["aa"] = round(float(tot[k]), 2)
-
-
 def hist_dados(ini):
     """Venda por loja, dia e hora dos arquivos do mês e do mês anterior em Dados/ (cache por arquivo)."""
     ant = (ini - pd.Timedelta(days=1))
@@ -525,10 +446,6 @@ def main(mes=None):
     for x in lh:
         x["temMeta"] = x["meta"] > 0
 
-    aa = ano_anterior(ini)
-    ult_dado = max(set(av) | set(ad)) if (av or ad) else hoje
-    marcar_ano_anterior(lv, aa.get("varejo"), ult_dado)
-    marcar_ano_anterior(ld, aa.get("vd"), ult_dado)
     com_dado = sorted(set(av) | set(ad))
     ultimo = min(max([hoje] + [d for d in com_dado if d <= dias_mes[-1]]), dias_mes[-1])
     dias = [d for d in dias_mes if d <= ultimo]
