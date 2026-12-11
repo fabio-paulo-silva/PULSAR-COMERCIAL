@@ -419,7 +419,7 @@ function aplicarDesafio(){const f=fatorMeta();for(const c of ['varejo','vd','hub
  if(S.gap&&S.visao!=='mes')for(const c of ['varejo','vd']){const g={};B[c].lojas.forEach(l=>{(g[l.id]=g[l.id]||[]).push(l)});
   for(const ls of Object.values(g)){ls.sort((a,b)=>a.dia<b.dia?-1:1);const mg=metaComGap(ls.map(l=>[l.dia,l.meta,l.real]));ls.forEach(l=>{l.meta=mg[l.dia]})}}
  document.querySelectorAll('[data-gap]').forEach(b=>b.classList.toggle('on',(b.dataset.gap==='1')===S.gap));$('gapBox').hidden=S.visao==='mes';$('hDesafio').hidden=!NIVEL_META;$('hDesafioTxt').textContent=NIVEIS_META[NIVEL_META].t;$('fMeta').value=String(NIVEL_META)}
-let B=null;const S={gap:false,sel:new Set(),multi:false,mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',rk:'gvo',ord:{}};
+let B=null;const S={quadC:'',gap:false,sel:new Set(),multi:false,mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',rk:'gvo',ord:{}};
 
 // Indicadores: atingimento (<85% x vermelho, 85–99% amarelo, 100%+ verde) e comparação com a média do cluster
 const SINAL={ok:'<span class="sx ok" title="%T">'+ic('check')+'</span>',warn:'<span class="sx warn" title="%T">'+ic('minus')+'</span>',bad:'<span class="sx bad" title="%T">'+ic('x')+'</span>'};
@@ -738,13 +738,40 @@ const nivelPerf=v=>v<25?'Crítica':v<50?'Abaixo':v<75?'Boa':'Ótima',corPerf=v=>
 function performance(xs,pleno){
  const G={};xs.filter(x=>x.bol>0).forEach(x=>{(G[x.grupo]=G[x.grupo]||[]).push(x)});
  for(const g in G){const cs=G[g];if(cs.length<3)continue;
-  const T={rec:0,bol:0,it:0,b1:0,bt:0,bp:0,bpe:0};cs.forEach(x=>{for(const k in T)T[k]+=x[k]});
-  const ref={ipb:T.it/T.bol,pm:T.it?T.rec/T.it:0,b1:T.b1/T.bol,btbp:btbpIdx(T)};
+  const T={rec:0,bol:0,it:0,b1:0,bt:0,bp:0,bpe:0};cs.forEach(x=>{for(const k in T)T[k]+=k==='rec'?x.real:x[k]});
+  const ref={ipb:T.it/T.bol,pm:T.it?T.rec/T.it:0,b1:T.b1/T.bol,btbp:btbpIdx(T)};cs.forEach(x=>{x.ref=ref});
   cs.forEach(x=>{const w=Math.min(1,x.bol/pleno),aj=(k,v)=>w*v+(1-w)*ref[k];
    x._a={ipb:aj('ipb',x.it/x.bol),pm:aj('pm',x.it?x.real/x.it:0),b1:aj('b1',x.b1/x.bol),btbp:aj('btbp',btbpIdx(x))}});
   const V={};for(const k of ['ipb','pm','b1','btbp'])V[k]=cs.map(x=>x._a[k]).sort((a,b)=>a-b);
   cs.forEach(x=>{const P={ipb:pctil(V.ipb,x._a.ipb),b1:100-pctil(V.b1,x._a.b1),btbp:pctil(V.btbp,x._a.btbp),pm:pctil(V.pm,x._a.pm)};
    x.perf=(P.ipb*4+P.b1*3+P.btbp*2+P.pm)/10})}
+}
+// Deixou de ganhar no período (mesmos indicadores da performance, em R$, com os boletos do próprio consultor):
+// IPB e preço médio abaixo do grupo; %B1 acima do grupo (boleto de 1 item que vira 2 com o item de BT do ciclo);
+// BT e BP abaixo da meta (boletos que faltam × preço do item de BT/BP do ciclo).
+let PRECOS={bt:41.17,bp:17.47};
+fetch('Ciclo/ciclo_atual.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.precos&&j.precos.bt)PRECOS=j.precos}).catch(()=>{});
+function deixouGanhar(x){
+ const r=x.ref;if(!r||!x.bol)return null;
+ const ipb=x.it/x.bol,pm=x.it?x.real/x.it:0,dIpb=x.bol*(r.ipb-ipb)*r.pm,dPm=x.bol*ipb*(r.pm-pm);
+ const e={IPB:Math.max(0,dIpb),'Preço médio':Math.max(0,dPm+Math.min(0,dIpb)),'%B1':Math.max(0,x.b1/x.bol-r.b1)*x.bol*PRECOS.bt,
+  BT:Math.max(0,META_BT-x.bt/x.bol)*x.bol*PRECOS.bt,BP:x.bpe?Math.max(0,META_BP-x.bp/x.bpe)*x.bpe*PRECOS.bp:0};
+ return{v:sum(Object.values(e)),alav:Object.entries(e).filter(a=>a[1]>.5).sort((a,b)=>b[1]-a[1])};
+}
+const QUADC={p1:{n:'Prioridade 1:1',c:'bad',o:0,cor:'var(--destructive)'},aj:{n:'Ajuste fino',c:'warn',o:1,cor:'var(--warning)'},ac:{n:'Acompanhar',c:'',o:2,cor:'var(--muted-fg)'},rc:{n:'Reconhecer',c:'ok',o:3,cor:'var(--success-ink)'}};
+// gráfico performance × deixou de ganhar, com os quatro quadrantes e o filtro por quadrante
+function quadroConsDia(rows,med,rotulo){
+ const pts=rows.filter(x=>x.quad);if(pts.length<3)return '';
+ const W=760,H=280,L=56,R=16,T=18,B=34,iw=W-L-R,ih=H-T-B,MX=Math.max(...pts.map(p=>p.dg),med*2,1)*1.08,x=v=>L+v/100*iw,y=v=>T+(1-v/MX)*ih,cnt=k=>pts.filter(p=>p.quad===k).length;
+ let g='';for(let k=0;k<=4;k++){const v=MX/1.08*k/4;g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-8}" y="${y(v)+4}" text-anchor="end">${kbrl(v)}</text>`}
+ for(const v of [0,25,50,75,100])g+=`<text class="ax" x="${x(v)}" y="${H-12}" text-anchor="middle">${v}</text>`;
+ g+=`<line x1="${x(50)}" x2="${x(50)}" y1="${T}" y2="${T+ih}" stroke="var(--foreground)" stroke-opacity=".35" stroke-dasharray="4 4"/><line x1="${L}" x2="${W-R}" y1="${y(med)}" y2="${y(med)}" stroke="var(--foreground)" stroke-opacity=".35" stroke-dasharray="4 4"/>`;
+ const rt=(k,xx,yy,a)=>`<text x="${xx}" y="${yy}" text-anchor="${a}" style="font:800 12px var(--font-sans);fill:${QUADC[k].cor}">${QUADC[k].n} (${cnt(k)})</text>`;
+ g+=rt('p1',L+8,T+14,'start')+rt('aj',W-R-8,T+14,'end')+rt('ac',L+8,T+ih-8,'start')+rt('rc',W-R-8,T+ih-8,'end');
+ g+=pts.map(p=>`<circle cx="${x(p.perf)}" cy="${y(p.dg)}" r="5.5" fill="${QUADC[p.quad].cor}" fill-opacity=".85" stroke="var(--card)" stroke-width="1.5"><title>${esc(p.nome)} · ${QUADC[p.quad].n} · performance ${fx(p.perf)} · ${rotulo.toLowerCase()} ${kbrl(p.dg)}</title></circle>`).join('');
+ return `<div style="padding:12px 20px 0"><p class="mf" style="margin:0 0 6px"><b>Performance × ${rotulo.toLowerCase()}</b> · linha vertical = performance 50 · linha horizontal = mediana do time (${kbrl(med)})</p>
+  <div class="tw"><svg viewBox="0 0 ${W} ${H}" style="min-width:560px;width:100%" role="img" class="chart">${g}</svg></div>
+  <div class="lseg" style="margin:8px 0 4px"><button class="${!S.quadC?'on':''}" data-quadc="">Todos<b>${pts.length}</b></button>${Object.entries(QUADC).map(([k,o])=>`<button class="${S.quadC===k?'on':''}" data-quadc="${k}">${o.n}<b>${cnt(k)}</b></button>`).join('')}</div></div>`;
 }
 let GAPC=null;
 function gapConsultores(){   // id|dia -> meta com GAP (sobre a meta já com desafio/pódio)
@@ -766,12 +793,22 @@ function tabelaCons(){
  }
  const todos=Object.values(g).filter(x=>x.meta>0||x.real>0);GAPC=null;
  performance(todos,M_||!umDia()?Math.min(100,10*S.sel.size):10);   // percentil contra a rede toda (mesmo cluster), antes dos filtros
- const filtro=S.reg||S.praca||S.gcv||S.gvo||S.loja,rows=todos.filter(x=>!filtro||(x.l&&passa(x.l)));
+ const filtro=S.reg||S.praca||S.gcv||S.gvo||S.loja;let rows=todos.filter(x=>!filtro||(x.l&&passa(x.l)));
+ rows.forEach(x=>{const d=deixouGanhar(x);x.dg=d?d.v:null;x.alav=d?d.alav:[]});
+ const vs=rows.filter(x=>x.perf!=null&&x.dg!=null).map(x=>x.dg).sort((a,b)=>a-b),nv=vs.length,med=nv?(nv%2?vs[(nv-1)/2]:(vs[nv/2-1]+vs[nv/2])/2):0;
+ rows.forEach(x=>{x.quad=x.perf!=null&&x.dg!=null?(x.perf>=50?(x.dg>med?'aj':'rc'):(x.dg>med?'p1':'ac')):null});
+ const rotDG=!M_&&umDia()&&S.dia===ultimoDado()?'Deixou de ganhar hoje':'Deixou de ganhar no período';
+ const quadro=quadroConsDia(rows,med,rotDG);
+ if(S.quadC)rows=rows.filter(x=>x.quad===S.quadC);
+ if(!S.ord.cons)S.ord.cons={k:'prio',d:1};
  const com=rows.filter(r=>r.meta>0);
  const T=(rs,k)=>sum(rs.map(r=>r[k]));
  const nm={k:'nome',t:'Consultor',v:r=>r.nome,h:r=>`<p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.loja)}${r.gvo?' · '+esc(r.gvo):''}</p>`};
  const cols=[nm,
   {k:'perf',t:'Performance',r:1,v:r=>r.perf,h:r=>r.perf==null?TRACO:`<b class="${corPerf(r.perf)}">${fx(r.perf)}</b><p class="sub">${nivelPerf(r.perf)}</p>`,tot:()=>''},
+  {k:'prio',t:'Prioridade',v:r=>(r.quad?QUADC[r.quad].o:9)*1e7-(r.dg||0),h:r=>r.quad?`<span class="cv">${QUADC[r.quad].n}${QUADC[r.quad].c?sinal(QUADC[r.quad].c,QUADC[r.quad].n):''}</span>`:TRACO,tot:()=>''},
+  {k:'dg',t:rotDG,r:1,v:r=>r.dg,h:r=>r.dg==null?TRACO:r.dg>.5?`<b class="c-bad" title="${esc(r.alav.map(([n,v])=>n+' '+kbrl(v)).join(' · '))}">${brl(r.dg)}</b>`:'<span class="c-ok">—</span>',tot:rs=>`<b class="c-bad">${brl(T(rs.filter(r=>r.dg!=null),'dg'))}</b>`},
+  {k:'onde',t:'Onde está o dinheiro',v:r=>r.alav.length?r.alav[0][1]:0,h:r=>r.alav.length?`<span style="font-size:12px">${r.alav.slice(0,2).map(([n,v])=>`<b>${n}</b> ${kbrl(v)}`).join(' · ')}</span>`:TRACO,tot:()=>''},
   {k:'meta',t:M_?'Meta do mês':'Meta do dia',r:1,v:r=>r.meta,h:r=>r.meta>0?brl(r.meta):SEMMETA,tot:rs=>brl(T(rs,'meta'))},
   {k:'real',t:'Realizado',r:1,v:r=>r.real,h:r=>`<b>${brl(r.real)}</b>`,tot:rs=>brl(T(rs,'real'))},
   {k:'at',t:'% Ating.',r:1,v:r=>r.meta>0?r.real/r.meta:null,h:r=>r.meta>0?atCel(r.real,r.meta):TRACO,tot:rs=>comMeta(rs).length?atCel(T(comMeta(rs),'real'),T(comMeta(rs),'meta')):TRACO},
@@ -782,7 +819,7 @@ function tabelaCons(){
   {k:'bp',t:'BP',r:1,v:r=>r.bpe?r.bp/r.bpe:null,h:r=>r.bpe?`<span class="${r.bp/r.bpe>=META_BP?'c-ok':'c-bad'}">${pct(r.bp/r.bpe)}</span>`:TRACO,tot:rs=>T(rs,'bpe')?pct(T(rs,'bp')/T(rs,'bpe')):TRACO},
   {k:'bt',t:'BT',r:1,v:r=>r.bol?r.bt/r.bol:null,h:r=>r.bol?`<span class="${r.bt/r.bol>=META_BT?'c-ok':'c-bad'}">${pct(r.bt/r.bol)}</span>`:TRACO,tot:rs=>T(rs,'bol')?pct(T(rs,'bt')/T(rs,'bol')):TRACO}];
  const chips=`<div class="cl"><span>${com.length} consultores com meta · ${rows.length-com.length} com venda e sem meta</span><span>Performance 0–100: IPB 4, %B1 3, BT+BP 2, preço médio 1 · percentil no cluster da loja, com os dados ${M_?'do mês até o dia':'do dia'}</span><span>BT meta ${pct(META_BT)} · BP meta ${pct(META_BP)} (boletos a partir de R$ 120)</span></div>`;
- return tabela('cons',`Consultores · ${M_?'mês':'dia'} (${rows.length})`,'',cols,rows,chips,LEG);
+ return tabela('cons',`Consultores · ${M_?'mês':'dia'} (${rows.length})`,'',cols,rows,quadro+chips,LEG);
 }
 function tabelaHub(ls){
  const rows=ls.filter(l=>l.canal==='hub');const sem=rows.filter(r=>!(r.meta>0));
@@ -869,6 +906,7 @@ function render(){
 function normalizar(){B.hub=B.hub||{ate:{},lojas:[],semMeta:[],curva:B.vd.curva};const n={};for(const c of ['varejo','vd','hub'])B[c].lojas.forEach(l=>{const k=String(l.gvo||'').trim().toUpperCase();l.gvo=n[k]=n[k]||String(l.gvo||'').trim()})}
 
 document.addEventListener('click',e=>{
+ const qz=e.target.closest('[data-quadc]');if(qz){S.quadC=qz.dataset.quadc;render();return}
  const vz=e.target.closest('[data-visao]');if(vz){S.visao=vz.dataset.visao;escolher(S.visao==='mes'?diasAte(S.dia):[S.dia]);aplicarDesafio();fillFiltros();render();return}
  const gz=e.target.closest('[data-gap]');if(gz){S.gap=gz.dataset.gap==='1';aplicarDesafio();render();return}
  const t=e.target.closest('[data-canal]');if(t){S.canal=t.dataset.canal;render();return}
