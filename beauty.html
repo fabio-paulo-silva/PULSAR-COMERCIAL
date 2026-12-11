@@ -351,7 +351,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
   <div class="bwtop"><a class="bwbtn" href="index.html"><i data-lucide="calendar-days"></i>Painel do mês</a></div>
   <section class="card filter">
     <div class="fld"><label>Visão</label><div class="seg" role="group"><button type="button" data-visao="dia">Dia</button><button type="button" data-visao="mes">Mês</button></div></div>
-    <div class="fld" id="gapBox"><label>Meta do dia</label><div class="seg" role="group"><button type="button" data-gap="0">Sem GAP</button><button type="button" data-gap="1">Com GAP</button></div></div>
+    <div class="fld" id="gapBox"><label>Meta do dia</label><div class="seg" role="group"><button type="button" data-gap="1">Com GAP</button><button type="button" data-gap="0">Sem GAP</button></div></div>
     <div class="fld"><label for="fMes">Mês</label><select id="fMes"></select></div>
     <div class="fld" style="flex:1 1 100%"><label id="lDia">Dias</label><div class="dchips" id="fDias"></div></div>
     <div class="fld"><label for="fMeta">Meta</label><select id="fMeta"><option value="0">Oficial</option><option value="1">Desafio (+5%)</option><option value="2">Pódio IAF (+6,3%)</option><option value="3">Super Meta (+10%)</option></select></div>
@@ -423,7 +423,7 @@ function aplicarDesafio(){const f=fatorMeta();for(const c of ['varejo','vd','hub
  if(S.gap&&S.visao!=='mes')for(const c of ['varejo','vd']){const g={};B[c].lojas.forEach(l=>{(g[l.id]=g[l.id]||[]).push(l)});
   for(const ls of Object.values(g)){ls.sort((a,b)=>a.dia<b.dia?-1:1);const mg=metaComGap(ls.map(l=>[l.dia,l.meta,l.real]));ls.forEach(l=>{l.meta=mg[l.dia]})}}
  document.querySelectorAll('[data-gap]').forEach(b=>b.classList.toggle('on',(b.dataset.gap==='1')===S.gap));$('gapBox').hidden=S.visao==='mes';$('hDesafio').hidden=!NIVEL_META;$('hDesafioTxt').textContent=NIVEIS_META[NIVEL_META].t;$('fMeta').value=String(NIVEL_META)}
-let B=null;const S={quadC:'',gap:false,sel:new Set(),multi:false,mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',rk:'gvo',ord:{}};
+let B=null;const S={quadC:'',gap:true,sel:new Set(),multi:false,mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',rk:'gvo',ord:{}};
 
 // Indicadores: atingimento (<85% x vermelho, 85–99% amarelo, 100%+ verde) e comparação com a média do cluster
 const SINAL={ok:'<span class="sx ok" title="%T">'+ic('check')+'</span>',warn:'<span class="sx warn" title="%T">'+ic('minus')+'</span>',bad:'<span class="sx bad" title="%T">'+ic('x')+'</span>'};
