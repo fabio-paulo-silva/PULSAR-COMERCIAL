@@ -147,14 +147,21 @@ def coberto(dia):
     return False
 
 
+HORA_FECHA_HOJE = 18   # a partir desta hora, a venda de hoje já alimenta o painel do mês
+
+
 def fechar_dias():
     """Cupons de dias já encerrados (REALIZADOS/VAREJO, últimos 7 dias) vão para Dados/<Mês> quando são mais novos que
-    o que o painel tem; se algum entrou, roda o processar_dados.py e publica os dados do painel do mês."""
+    o que o painel tem; se algum entrou, roda o processar_dados.py e publica os dados do painel do mês.
+    A partir das 18:00 (HORA_FECHA_HOJE) o arquivo mais recente de HOJE também vai: o painel do mês (D-1) passa a mostrar
+    o dia de hoje como fechado (ex.: em 10/12 às 19:35 ele já fica com vendas até 10/12). A cada rodada, se o arquivo
+    de hoje mudou, ele é copiado de novo; na madrugada, o arquivo final do dia substitui o último da noite."""
     hoje = date.today()
+    ate = hoje + timedelta(days=1) if datetime.now().hour >= HORA_FECHA_HOJE else hoje   # dias antes de "ate" entram
     copiados = []
     for a in sorted(PASTAS[0].glob("cupom_venda_*_a_*.xlsx")):
         m = NOME_DIA.fullmatch(a.stem)
-        if not m or m[1] != m[2] or not (hoje - timedelta(days=7)).isoformat() <= m[1] < hoje.isoformat():
+        if not m or m[1] != m[2] or not (hoje - timedelta(days=7)).isoformat() <= m[1] < ate.isoformat():
             continue
         destino = PASTA_DADOS / MESES[int(m[1][5:7]) - 1] / a.name
         if destino.exists() and destino.stat().st_mtime >= a.stat().st_mtime:
