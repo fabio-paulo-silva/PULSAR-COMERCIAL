@@ -712,8 +712,8 @@ function tabelaVarejo(ls){
   {k:'ipb',t:'Itens/Boleto',r:1,v:r=>r.ipb,h:r=>kpiCl(r,'ipb',v=>fx(v,2)),tot:rs=>totInd(rs,'ipb')},
   {k:'pb1',t:'% B1',r:1,v:r=>r.pb1,h:r=>{const x={...r,m:r.m&&{pb1:r.m.b1}};return kpiCl(x,'pb1',v=>pct(v,1),true)},tot:rs=>totInd(rs,'b1')},
   colGap];
- const chips=`<div class="cl">${Object.entries(M).filter(([,m])=>m).sort().map(([k,m])=>`<span>${esc(k)} · BM <b>${brl(m.bm,2)}</b> · IPB <b>${fx(m.ipb,2)}</b> · B1 <b>${pct(m.b1,1)}</b></span>`).join('')}</div>`;
- return tabela('varejo',`Lojas · Varejo (${rows.length})`,`Varejo até ${B.varejo.ate[S.dia]||'—'} · médias do cluster no dia:`,cols,rows,chips,LEG+LEGV);
+ const chips=`<div class="cl"><span>BM, Itens/Boleto e % B1 comparados com a média do cluster da loja</span></div>`;
+ return tabela('varejo',`Lojas · Varejo (${rows.length})`,`Varejo até ${B.varejo.ate[S.dia]||'—'}`,cols,rows,chips,LEG+LEGV);
 }
 // Pedido médio e itens/pedido de cada ER comparados ao total do VD no dia (todas as ERs com meta, sem filtro)
 function mediaVD(){const ls=B.vd.lojas.filter(l=>naVisao(l.dia)),bol=sum(ls.map(l=>l.bol||0));
@@ -777,6 +777,8 @@ function quadroConsDia(rows,med,rotulo){
   <div class="tw"><svg viewBox="0 0 ${W} ${H}" style="min-width:560px;width:100%" role="img" class="chart">${g}</svg></div>
   <div class="lseg" style="margin:8px 0 4px"><button class="${!S.quadC?'on':''}" data-quadc="">Todos<b>${pts.length}</b></button>${Object.entries(QUADC).map(([k,o])=>`<button class="${S.quadC===k?'on':''}" data-quadc="${k}">${o.n}<b>${cnt(k)}</b></button>`).join('')}</div></div>`;
 }
+// valor colorido contra a média do cluster (verde melhor, vermelho pior); menor=true quando menor é melhor (% B1)
+const vsCl=(v,ref,f,menor)=>ref?`<span class="${(menor?v<=ref:v>=ref)?'c-ok':'c-bad'}" title="média do cluster ${f(ref)}">${f(v)}</span>`:f(v);
 let GAPC=null;
 function gapConsultores(){   // id|dia -> meta com GAP (sobre a meta já com desafio/pódio)
  const f=fatorMeta(),g={};for(const [id,d,m,r] of B.consultores.linhas)(g[id]=g[id]||[]).push([d,m*f,r]);
@@ -813,13 +815,13 @@ function tabelaCons(){
   {k:'meta',t:M_?'Meta do mês':'Meta do dia',r:1,v:r=>r.meta,h:r=>r.meta>0?brl(r.meta):SEMMETA,tot:rs=>brl(T(rs,'meta'))},
   {k:'real',t:'Realizado',r:1,v:r=>r.real,h:r=>`<b>${brl(r.real)}</b>`,tot:rs=>brl(T(rs,'real'))},
   {k:'at',t:'% Ating.',r:1,v:r=>r.meta>0?r.real/r.meta:null,h:r=>r.meta>0?atCel(r.real,r.meta):TRACO,tot:rs=>comMeta(rs).length?atCel(T(comMeta(rs),'real'),T(comMeta(rs),'meta')):TRACO},
-  {k:'bm',t:'BM',r:1,v:r=>r.bol?r.real/r.bol:null,h:r=>r.bol?brl(r.real/r.bol):TRACO,tot:rs=>T(rs,'bol')?brl(T(rs,'real')/T(rs,'bol')):TRACO},
+  {k:'bm',t:'BM',r:1,v:r=>r.bol?r.real/r.bol:null,h:r=>r.bol?vsCl(r.real/r.bol,r.ref&&r.ref.ipb*r.ref.pm,brl):TRACO,tot:rs=>T(rs,'bol')?brl(T(rs,'real')/T(rs,'bol')):TRACO},
   {k:'bol',t:'Boletos',r:1,v:r=>r.bol,h:r=>fx(r.bol),tot:rs=>fx(T(rs,'bol'))},
-  {k:'ipb',t:'I/B',r:1,v:r=>r.bol?r.it/r.bol:null,h:r=>r.bol?fx(r.it/r.bol,2):TRACO,tot:rs=>T(rs,'bol')?fx(T(rs,'it')/T(rs,'bol'),2):TRACO},
-  {k:'b1',t:'% B1',r:1,v:r=>r.bol?r.b1/r.bol:null,h:r=>r.bol?pct(r.b1/r.bol,1):TRACO,tot:rs=>T(rs,'bol')?pct(T(rs,'b1')/T(rs,'bol'),1):TRACO},
+  {k:'ipb',t:'I/B',r:1,v:r=>r.bol?r.it/r.bol:null,h:r=>r.bol?vsCl(r.it/r.bol,r.ref&&r.ref.ipb,v=>fx(v,2)):TRACO,tot:rs=>T(rs,'bol')?fx(T(rs,'it')/T(rs,'bol'),2):TRACO},
+  {k:'b1',t:'% B1',r:1,v:r=>r.bol?r.b1/r.bol:null,h:r=>r.bol?vsCl(r.b1/r.bol,r.ref&&r.ref.b1,v=>pct(v,1),true):TRACO,tot:rs=>T(rs,'bol')?pct(T(rs,'b1')/T(rs,'bol'),1):TRACO},
   {k:'bp',t:'BP',r:1,v:r=>r.bpe?r.bp/r.bpe:null,h:r=>r.bpe?`<span class="${r.bp/r.bpe>=META_BP?'c-ok':'c-bad'}">${pct(r.bp/r.bpe)}</span>`:TRACO,tot:rs=>T(rs,'bpe')?pct(T(rs,'bp')/T(rs,'bpe')):TRACO},
   {k:'bt',t:'BT',r:1,v:r=>r.bol?r.bt/r.bol:null,h:r=>r.bol?`<span class="${r.bt/r.bol>=META_BT?'c-ok':'c-bad'}">${pct(r.bt/r.bol)}</span>`:TRACO,tot:rs=>T(rs,'bol')?pct(T(rs,'bt')/T(rs,'bol')):TRACO}];
- const chips=`<div class="cl"><span>${com.length} consultores com meta · ${rows.length-com.length} com venda e sem meta</span><span>Performance 0–100: IPB 4, %B1 3, BT+BP 2, preço médio 1 · percentil no cluster da loja, com os dados ${M_?'do mês até o dia':'do dia'}</span><span>BT meta ${pct(META_BT)} · BP meta ${pct(META_BP)} (boletos a partir de R$ 120)</span></div>`;
+ const chips=`<div class="cl"><span>BM, I/B e % B1 comparados com a média do cluster da loja</span><span>BT meta ${pct(META_BT)} · BP meta ${pct(META_BP)}</span></div>`;
  return tabela('cons',`Consultores · ${M_?'mês':'dia'} (${rows.length})`,'',cols,rows,chips,LEG);
 }
 function tabelaHub(ls){
