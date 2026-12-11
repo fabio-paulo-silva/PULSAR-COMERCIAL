@@ -28,3 +28,6 @@ Automacao/
 # Documentação de operação (pastas, automação, planilha e credenciais): fica só no computador
 OPERACAO_LOCAL.md
 DOCUMENTACAO.*
+
+# Instruções do projeto para o Claude (têm detalhes de operação): só no computador
+CLAUDE.md
