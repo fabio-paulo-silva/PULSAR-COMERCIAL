@@ -349,7 +349,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
     <div class="fld" id="gapBox"><label>Meta do dia</label><div class="seg" role="group"><button type="button" data-gap="0">Sem GAP</button><button type="button" data-gap="1">Com GAP</button></div></div>
     <div class="fld"><label for="fMes">Mês</label><select id="fMes"></select></div>
     <div class="fld" style="flex:1 1 100%"><label id="lDia">Dias</label><div class="dchips" id="fDias"></div></div>
-    <div class="fld"><label for="fMeta">Meta</label><select id="fMeta"><option value="0">Oficial</option><option value="1">Desafio (+5%)</option><option value="2">Pódio IAF (+6,3%)</option></select></div>
+    <div class="fld"><label for="fMeta">Meta</label><select id="fMeta"><option value="0">Oficial</option><option value="1">Desafio (+5%)</option><option value="2">Pódio IAF (+6,3%)</option><option value="3">Super Meta (+10%)</option></select></div>
     <div class="fld"><label for="fReg">Regional</label><select id="fReg"></select></div>
     <div class="fld"><label for="fPraca">Praça</label><select id="fPraca"></select></div>
     <div class="fld"><label for="fGcv">Gerente de canal</label><select id="fGcv"></select></div>
@@ -403,8 +403,8 @@ const CANAIS=[['total','Total canais','layers'],['varejo','Varejo','store'],['co
 const VISOES=[['regional','Regional'],['praca','Praça'],['gcv','Gerente de canal'],['gvo','GVO']];
 // Meta Desafio: todas as metas × 1,05 (mesmo fator e mesma escolha lembrada do painel do mês; ?meta=desafio abre direto)
 // Nível da meta: 0 = oficial, 1 = Desafio (+5%), 2 = Pódio IAF (+6,3%). ?meta=desafio ou ?meta=podio abre direto.
-const NIVEIS_META=[{f:1,t:''},{f:1.05,t:'Meta Desafio · +5%',a:'desafio'},{f:1.063,t:'Meta Pódio IAF · +6,3%',a:'pódio IAF'}],KEY_DESAFIO='pulsar-meta-desafio';
-let NIVEL_META=(()=>{const q=new URLSearchParams(location.search).get('meta');if(q)return q==='podio'?2:q==='desafio'?1:0;try{const v=localStorage.getItem(KEY_DESAFIO);return v==='2'?2:v==='1'?1:0}catch(e){return 0}})();
+const NIVEIS_META=[{f:1,t:''},{f:1.05,t:'Meta Desafio · +5%',a:'desafio'},{f:1.063,t:'Meta Pódio IAF · +6,3%',a:'pódio IAF'},{f:1.10,t:'Super Meta · +10%',a:'super meta'}],KEY_DESAFIO='pulsar-meta-desafio';
+let NIVEL_META=(()=>{const q=new URLSearchParams(location.search).get('meta');if(q)return q==='super'?3:q==='podio'?2:q==='desafio'?1:0;try{const v=localStorage.getItem(KEY_DESAFIO);return v==='3'?3:v==='2'?2:v==='1'?1:0}catch(e){return 0}})();
 const fatorMeta=()=>NIVEIS_META[NIVEL_META].f;
 // GAP de um PDV no dia d = meta acumulada até a véspera − realizado até a véspera (só quando falta venda);
 // distribuído do dia d até o fim do mês pelo peso ajustado (meta do dia ÷ meta dos dias que faltam).
