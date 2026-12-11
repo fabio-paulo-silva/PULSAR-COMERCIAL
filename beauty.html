@@ -798,15 +798,12 @@ function tabelaCons(){
  const vs=rows.filter(x=>x.perf!=null&&x.dg!=null).map(x=>x.dg).sort((a,b)=>a-b),nv=vs.length,med=nv?(nv%2?vs[(nv-1)/2]:(vs[nv/2-1]+vs[nv/2])/2):0;
  rows.forEach(x=>{x.quad=x.perf!=null&&x.dg!=null?(x.perf>=50?(x.dg>med?'aj':'rc'):(x.dg>med?'p1':'ac')):null});
  const rotDG=!M_&&umDia()&&S.dia===ultimoDado()?'Deixou de ganhar hoje':'Deixou de ganhar no período';
- const quadro=quadroConsDia(rows,med,rotDG);
- if(S.quadC)rows=rows.filter(x=>x.quad===S.quadC);
- if(!S.ord.cons)S.ord.cons={k:'prio',d:1};
+ if(!S.ord.cons)S.ord.cons={k:'dg',d:-1};
  const com=rows.filter(r=>r.meta>0);
  const T=(rs,k)=>sum(rs.map(r=>r[k]));
  const nm={k:'nome',t:'Consultor',v:r=>r.nome,h:r=>`<p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.loja)}${r.gvo?' · '+esc(r.gvo):''}</p>`};
  const cols=[nm,
   {k:'perf',t:'Performance',r:1,v:r=>r.perf,h:r=>r.perf==null?TRACO:`<b class="${corPerf(r.perf)}">${fx(r.perf)}</b><p class="sub">${nivelPerf(r.perf)}</p>`,tot:()=>''},
-  {k:'prio',t:'Prioridade',v:r=>(r.quad?QUADC[r.quad].o:9)*1e7-(r.dg||0),h:r=>r.quad?`<span class="cv">${QUADC[r.quad].n}${QUADC[r.quad].c?sinal(QUADC[r.quad].c,QUADC[r.quad].n):''}</span>`:TRACO,tot:()=>''},
   {k:'dg',t:rotDG,r:1,v:r=>r.dg,h:r=>r.dg==null?TRACO:r.dg>.5?`<b class="c-bad" title="${esc(r.alav.map(([n,v])=>n+' '+kbrl(v)).join(' · '))}">${brl(r.dg)}</b>`:'<span class="c-ok">—</span>',tot:rs=>`<b class="c-bad">${brl(T(rs.filter(r=>r.dg!=null),'dg'))}</b>`},
   {k:'onde',t:'Onde está o dinheiro',v:r=>r.alav.length?r.alav[0][1]:0,h:r=>r.alav.length?`<span style="font-size:12px">${r.alav.slice(0,2).map(([n,v])=>`<b>${n}</b> ${kbrl(v)}`).join(' · ')}</span>`:TRACO,tot:()=>''},
   {k:'meta',t:M_?'Meta do mês':'Meta do dia',r:1,v:r=>r.meta,h:r=>r.meta>0?brl(r.meta):SEMMETA,tot:rs=>brl(T(rs,'meta'))},
@@ -819,7 +816,7 @@ function tabelaCons(){
   {k:'bp',t:'BP',r:1,v:r=>r.bpe?r.bp/r.bpe:null,h:r=>r.bpe?`<span class="${r.bp/r.bpe>=META_BP?'c-ok':'c-bad'}">${pct(r.bp/r.bpe)}</span>`:TRACO,tot:rs=>T(rs,'bpe')?pct(T(rs,'bp')/T(rs,'bpe')):TRACO},
   {k:'bt',t:'BT',r:1,v:r=>r.bol?r.bt/r.bol:null,h:r=>r.bol?`<span class="${r.bt/r.bol>=META_BT?'c-ok':'c-bad'}">${pct(r.bt/r.bol)}</span>`:TRACO,tot:rs=>T(rs,'bol')?pct(T(rs,'bt')/T(rs,'bol')):TRACO}];
  const chips=`<div class="cl"><span>${com.length} consultores com meta · ${rows.length-com.length} com venda e sem meta</span><span>Performance 0–100: IPB 4, %B1 3, BT+BP 2, preço médio 1 · percentil no cluster da loja, com os dados ${M_?'do mês até o dia':'do dia'}</span><span>BT meta ${pct(META_BT)} · BP meta ${pct(META_BP)} (boletos a partir de R$ 120)</span></div>`;
- return tabela('cons',`Consultores · ${M_?'mês':'dia'} (${rows.length})`,'',cols,rows,quadro+chips,LEG);
+ return tabela('cons',`Consultores · ${M_?'mês':'dia'} (${rows.length})`,'',cols,rows,chips,LEG);
 }
 function tabelaHub(ls){
  const rows=ls.filter(l=>l.canal==='hub');const sem=rows.filter(r=>!(r.meta>0));
