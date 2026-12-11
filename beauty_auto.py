@@ -107,15 +107,23 @@ def publicar(resumo, arquivos=None, titulo="Acompanhamento Diário: atualizaçã
             continue  # já está igual nessa branch
         idx = BASE / ".git" / f"beauty_auto_{b}.index"
         env = {**os.environ, "GIT_INDEX_FILE": str(idx)}
-        try:
-            git("read-tree", b, env=env)
-            for a, h in novos.items():
-                git("update-index", "--add", "--cacheinfo", f"100644,{h},{a}", env=env)
-            arvore = git("write-tree", env=env)
-        finally:
-            idx.unlink(missing_ok=True)
-        commit = git("commit-tree", arvore, "-p", b, "-m", msg)
-        git("update-ref", f"refs/heads/{b}", commit)
+        for tentativa in range(5):
+            base = git("rev-parse", b)   # a branch como está agora; se mudar no meio (outra publicação), refaz em cima da nova
+            try:
+                git("read-tree", base, env=env)
+                for a, h in novos.items():
+                    git("update-index", "--add", "--cacheinfo", f"100644,{h},{a}", env=env)
+                arvore = git("write-tree", env=env)
+            finally:
+                idx.unlink(missing_ok=True)
+            commit = git("commit-tree", arvore, "-p", base, "-m", msg)
+            try:
+                git("update-ref", f"refs/heads/{b}", commit, base)   # só grava se a branch ainda estiver em "base"
+                break
+            except RuntimeError:
+                time.sleep(2)
+        else:
+            raise RuntimeError(f"a branch {b} mudou durante a publicação 5 vezes seguidas")
         if b == atual:
             try:
                 git("reset", "-q", "--", *novos)  # deixa o índice da branch aberta em dia com o commit novo
