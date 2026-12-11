@@ -1210,7 +1210,7 @@ function avaliar(ls){
 }
 
 /* ================= Estado e escopo ================= */
-const S={lojF:'todas',acGest:'',reg:'',praca:'',gvo:'',loja:'',cons:'',tab:'hoje',pfil:'',chart:'dia',acSel:null,foco:null,sort:{lojas:['gapR',1],cons:['emJogo',-1],uso:['ult',1],mc:['at',1]},usoNome:''};
+const S={lojF:'todas',acGest:'',reg:'',praca:'',gvo:'',loja:'',cons:'',tab:'hoje',pfil:'',chart:'dia',acSel:null,foco:null,quad:'',sort:{lojas:['gapR',1],cons:['prio',1],uso:['ult',1],mc:['at',1]},usoNome:''};
 let FIRED=[];
 const $=id=>document.getElementById(id);
 // Hierarquia dos filtros: Regional -> Praça -> GVO -> Loja -> Consultor
@@ -2197,7 +2197,7 @@ function consCard(c){
  const p=perfil(c),P=PERFIS[p.k],m=c.m,l=lojaById(c.loja),ua=ultAcao(c),alvo=alvoCons(c,p);
  const ganho=Math.max(0,-Math.min(p.iBol,p.iIpb,p.iPm));
  return `<article class="card act ${P.sev} fade">
-  <div class="hd"><div class="l"><span class="sev ${P.sev}">${ic(P.ic)}${P.n}</span>${c.digital?`<span class="tag">${ic('smartphone')} Digital</span>`:''}</div><div class="imp">${qualCons(c).ok?`<b>${kbrl(qualCons(c).emJogo)}</b><small>em jogo por dia · qualidade ${fx(qualCons(c).q)}</small>`:`<b>${pct(p.idx)}</b><small>${c.digital?'dos digitais':'do time'}</small>`}</div></div>
+  <div class="hd"><div class="l"><span class="sev ${P.sev}">${ic(P.ic)}${P.n}</span>${c.digital?`<span class="tag">${ic('smartphone')} Digital</span>`:''}</div><div class="imp">${qualCons(c).ok?`<b>${kbrl(qualCons(c).emJogo)}</b><small>deixou de realizar por dia · performance ${fx(qualCons(c).q)}</small>`:`<b>${pct(p.idx)}</b><small>${c.digital?'dos digitais':'do time'}</small>`}</div></div>
   <h3>${ic('user-round')}${esc(c.nome)} <span class="mf" style="font-family:var(--font-sans);font-size:13px;font-weight:600">· ${c.digital?`WhatsApp · ${c.lojas.length} loja${c.lojas.length>1?'s':''}`:esc(l.nome)}</span></h3>
   ${p.k==='ausente'?`<p class="evid">Sem cupom nos últimos 3 dias em que a loja vendeu. ${m.dias} dias com venda no mês.</p>`:`<div class="dchips">${drvChip('Boletos/dia',fx(m.bolDia,1),fx(p.t.bolDia,1),p.iBol,p.lim,'receipt',p.tl)}${drvChip('IPB',fx(m.ipb,2),fx(p.t.ipb,2),p.iIpb,p.lim,'shopping-bag',p.tl)}${drvChip('Preço médio',brl(m.pm,2),brl(p.t.pm,2),p.iPm,p.lim,'tag',p.tl)}</div>${btbpLinha(m,p.t.pb1,p.tl)}`}
   ${c.digital&&p.k==='atende'?`<div class="do">${ic('smartphone')}<div><b>Carteira no WhatsApp</b><span>30 conversas por dia com a oferta do dia, o saldo de cashback e os kits do ciclo; retomar quem não respondeu na semana.</span></div></div>`:acaoBloco(p.k,{tipo:P.acao,acao:P.acao,detalhe:P.passos(c,p)[0]},'')}
@@ -2211,7 +2211,9 @@ function consCard(c){
 // Cada indicador vira percentil no grupo (0 = pior, 100 = melhor). Quem tem menos de 100 boletos no período é puxado
 // para a média do grupo na proporção do volume (com 100 boletos ou mais vale o próprio resultado).
 // Qualidade = média ponderada: IPB 4, %B1 3 (menor é melhor), BT+BP contra a meta 2, preço médio 1.
-// R$ em jogo por dia = o que o consultor perde por estar abaixo do grupo no IPB e no preço médio (com os mesmos boletos/dia).
+// Deixou de realizar por dia = o que o consultor perde, com os mesmos boletos/dia, nos mesmos indicadores da performance:
+// IPB e preço médio abaixo do grupo; %B1 acima do grupo (boleto de 1 item que vira 2 com o item de BT do ciclo);
+// BT e BP abaixo da meta (boletos que faltam × preço do item de BT/BP do ciclo).
 // Seguindo a prioridade (IPB pesa mais): preço médio alto NÃO compensa IPB baixo; IPB alto compensa preço médio baixo
 // (quem leva mais itens por boleto naturalmente baixa o preço médio).
 const PESO_Q={ipb:4,b1:3,btbp:2,pm:1},BOL_PLENO=100;
@@ -2241,25 +2243,54 @@ function qualCons(c){
  const a=c._a,P={ipb:pctil(G.v.ipb,a.ipb),b1:100-pctil(G.v.b1,a.b1),btbp:pctil(G.v.btbp,a.btbp),pm:pctil(G.v.pm,a.pm)};
  const q=(P.ipb*PESO_Q.ipb+P.b1*PESO_Q.b1+P.btbp*PESO_Q.btbp+P.pm*PESO_Q.pm)/(PESO_Q.ipb+PESO_Q.b1+PESO_Q.btbp+PESO_Q.pm);
  const m=c.m,r=G.ref,dIpb=m.bolDia*(r.ipb-m.ipb)*r.pm,dPm=m.bolDia*m.ipb*(r.pm-m.pm);
- const eIpb=Math.max(0,dIpb),ePm=Math.max(0,dPm+Math.min(0,dIpb)),emJogo=eIpb+ePm;
- return c._q={ok:true,q,p:P,ref:r,g,gl:nomeGrupo(g),n:G.cs.length,emJogo,eIpb,ePm};
+ const eIpb=Math.max(0,dIpb),ePm=Math.max(0,dPm+Math.min(0,dIpb)),pr=(CICLO&&CICLO.precos)||PRECO,bpeDia=m.dias?(m.bpe||0)/m.dias:0;
+ const eB1=Math.max(0,m.pb1-r.b1)*m.bolDia*pr.bt,eBT=Math.max(0,F.bt-m.pBT)*m.bolDia*pr.bt,eBP=Math.max(0,F.bp-(m.pBP||0))*bpeDia*pr.bp;
+ const emJogo=eIpb+ePm+eB1+eBT+eBP,alav=[['IPB',eIpb],['Preço médio',ePm],['%B1',eB1],['BT',eBT],['BP',eBP]].filter(x=>x[1]>.5).sort((a,b)=>b[1]-a[1]);
+ return c._q={ok:true,q,p:P,ref:r,g,gl:nomeGrupo(g),n:G.cs.length,emJogo,eIpb,ePm,eB1,eBT,eBP,alav};
 }
 const corP=v=>v>=50?'c-ok':v>=25?'c-warn':'c-bad';
 const qNivel=v=>v<25?['crit','Crítica']:v<50?['alto','Abaixo']:v<75?['medio','Boa']:['pos','Ótima'];
 // valor do indicador com a cor pelo percentil no grupo; a referência fica na dica (passar o mouse)
 const vsPct=(txt,p,ref)=>p==null?`<b>${txt}</b>`:`<b class="${corP(p)}" title="${ref}">${txt}</b>`;
+const QUAD={p1:{n:'Prioridade 1:1',c:'p-bad',o:0,b:'1:1',cor:'var(--destructive)'},aj:{n:'Ajuste fino',c:'p-warn',o:1,b:'Ajuste',cor:'var(--warning)'},
+ ac:{n:'Acompanhar',c:'',o:2,b:'Acompanhar',cor:'var(--muted-fg)'},rc:{n:'Reconhecer',c:'p-ok',o:3,b:'Reconhecer',cor:'var(--success-ink)'}};
+function quadrantes(lst){
+ const v=lst.map(qualCons).filter(x=>x.ok).map(x=>x.emJogo).sort((a,b)=>a-b),n=v.length,med=n?(n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2):0,map={};
+ lst.forEach(c=>{const q=qualCons(c);if(!q.ok)return;map[c.id]=q.q>=50?(q.emJogo>med?'aj':'rc'):(q.emJogo>med?'p1':'ac')});
+ return{map,med};
+}
+// Gráfico: cada consultor é um ponto (performance × deixou de realizar por dia), com os quatro quadrantes
+function quadroCons(lst){
+ const Q=quadrantes(lst),pts=lst.filter(c=>Q.map[c.id]).map(c=>({c,q:qualCons(c),k:Q.map[c.id]}));if(pts.length<3)return '';
+ const W=760,H=300,L=56,R=16,T=18,B=34,iw=W-L-R,ih=H-T-B,MX=Math.max(...pts.map(p=>p.q.emJogo),Q.med*2,1)*1.08;
+ const x=v=>L+v/100*iw,y=v=>T+(1-v/MX)*ih,cnt=k=>pts.filter(p=>p.k===k).length;
+ let g='';for(let k=0;k<=4;k++){const v=MX/1.08*k/4;g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-8}" y="${y(v)+4}" text-anchor="end">${kbrl(v)}</text>`}
+ for(const v of [0,25,50,75,100])g+=`<text class="ax" x="${x(v)}" y="${H-12}" text-anchor="middle">${v}</text>`;
+ g+=`<line x1="${x(50)}" x2="${x(50)}" y1="${T}" y2="${T+ih}" stroke="var(--foreground)" stroke-opacity=".35" stroke-dasharray="4 4"/><line x1="${L}" x2="${W-R}" y1="${y(Q.med)}" y2="${y(Q.med)}" stroke="var(--foreground)" stroke-opacity=".35" stroke-dasharray="4 4"/>`;
+ const rot=(k,xx,yy,a)=>`<text x="${xx}" y="${yy}" text-anchor="${a}" style="font:800 12px var(--font-sans);fill:${QUAD[k].cor}">${QUAD[k].n} (${cnt(k)})</text>`;
+ g+=rot('p1',L+8,T+14,'start')+rot('aj',W-R-8,T+14,'end')+rot('ac',L+8,T+ih-8,'start')+rot('rc',W-R-8,T+ih-8,'end');
+ g+=pts.map(p=>`<circle cx="${x(p.q.q)}" cy="${y(p.q.emJogo)}" r="6" fill="${QUAD[p.k].cor}" fill-opacity=".85" stroke="var(--card)" stroke-width="1.5"><title>${esc(p.c.nome)} · ${QUAD[p.k].n} · performance ${fx(p.q.q)} · deixou de realizar ${kbrl(p.q.emJogo)}/dia</title></circle>`).join('');
+ return `<div class="card pad"><div><h2 style="font-size:18px">Performance × deixou de realizar</h2><p class="mf">Cada ponto é um consultor de loja · linha vertical = performance 50 (mediana do grupo) · linha horizontal = mediana do que o time deixou de realizar por dia (${kbrl(Q.med)})</p></div>
+  <div class="tw"><svg viewBox="0 0 ${W} ${H}" style="min-width:560px;width:100%" role="img" class="chart">${g}</svg></div>
+  <div class="pfil" style="margin-top:8px"><button class="pf ${!S.quad?'on':''}" data-quad="">Todos<b>${pts.length}</b></button>${Object.entries(QUAD).map(([k,o])=>`<button class="pf ${S.quad===k?'on':''}" data-quad="${k}">${o.n}<b>${cnt(k)}</b></button>`).join('')}</div></div>`;
+}
 function tabelaCons(lst,titulo,sub,ic_){
  if(!lst.length)return '';
- const rows=[...lst].sort(sorter('cons',(c,k)=>k==='nome'?c.nome:k==='perfil'?PERFIS[perfil(c).k].o:k==='idx'?perfil(c).idx:k==='emJogo'?qualCons(c).emJogo:k==='q'?qualCons(c).q:c.m[k]));
+ const QM=quadrantes(lst).map;
+ if(S.quad)lst=lst.filter(c=>QM[c.id]===S.quad);if(!lst.length)return '';
+ // ordem padrão: prioridade (1:1, ajuste fino, acompanhar, reconhecer) e, dentro dela, quem mais deixou de realizar
+ const rows=[...lst].sort(sorter('cons',(c,k)=>k==='nome'?c.nome:k==='prio'?(QM[c.id]?QUAD[QM[c.id]].o:9)*1e7-(qualCons(c).emJogo||0):k==='perfil'?PERFIS[perfil(c).k].o:k==='idx'?perfil(c).idx:k==='emJogo'?qualCons(c).emJogo:k==='q'?qualCons(c).q:c.m[k]));
  // total do filtro (linha fixa no rodapé)
  const T={rec:0,bol:0,it:0,b1:0,bt:0,bp:0,bpe:0,dias:0};lst.forEach(c=>{for(const k in T)T[k]+=c.m[k]||0});
  const tIpb=T.bol?T.it/T.bol:0,tPm=T.it?T.rec/T.it:0,tBm=T.bol?T.rec/T.bol:0,tB1=T.bol?T.b1/T.bol:0,tBT=T.bol?T.bt/T.bol:0,tBP=T.bpe?T.bp/T.bpe:0;
  const qs=lst.map(qualCons).filter(x=>x.ok),qMed=qs.length?sum(qs.map(x=>x.q))/qs.length:0,jogo=sum(qs.map(x=>x.emJogo));
  return `<div class="card"><div class="card-hd"><div><h2>${titulo}</h2><p>${sub}</p></div><span class="icchip t-accent">${ic(ic_)}</span></div>
-  <div class="tw tall t15"><table class="tcons"><thead><tr>${sortTh('cons','nome','Consultor')}${sortTh('cons','emJogo','R$ em jogo/dia','r')}${sortTh('cons','q','Qualidade','r')}${sortTh('cons','bolDia','Boletos/dia','r')}${sortTh('cons','ipb','IPB','r')}${sortTh('cons','pb1','%B1','r')}${sortTh('cons','pBT','BT · BP','r')}${sortTh('cons','pm','Preço médio','r')}${sortTh('cons','bm','Boleto médio','r')}<th></th></tr></thead><tbody>
+  <div class="tw tall t15"><table class="tcons"><thead><tr>${sortTh('cons','nome','Consultor')}${sortTh('cons','prio','Prioridade')}${sortTh('cons','emJogo','Deixou de realizar/dia','r')}<th>Onde está o dinheiro</th>${sortTh('cons','q','Performance','r')}${sortTh('cons','bolDia','Boletos/dia','r')}${sortTh('cons','ipb','IPB','r')}${sortTh('cons','pb1','%B1','r')}${sortTh('cons','pBT','BT · BP','r')}${sortTh('cons','pm','Preço médio','r')}${sortTh('cons','bm','Boleto médio','r')}<th></th></tr></thead><tbody>
   ${rows.map(c=>{const p=perfil(c),P=PERFIS[p.k],m=c.m,t=p.t,l=lojaById(c.loja),ua=ultAcao(c),q=qualCons(c),[nv,nt]=qNivel(q.q),r=q.ref||{};
    return `<tr><td><p class="nm" title="${esc(P.n)}">${esc(c.nome)}</p><p class="sub">${c.digital?`WhatsApp · ${c.lojas.length} loja${c.lojas.length>1?'s':''}`:esc(l.nome)}</p></td>
-   <td class="r tnum">${q.ok?`<b class="${q.emJogo>0?'c-bad':'c-ok'}" title="IPB ${kbrl(q.eIpb)} · preço médio ${kbrl(q.ePm)}">${q.emJogo>0?kbrl(q.emJogo):'—'}</b>`:'<span class="mf">—</span>'}</td>
+   <td>${QM[c.id]?`<span class="pill ${QUAD[QM[c.id]].c}">${QUAD[QM[c.id]].n}</span>`:'<span class="mf">—</span>'}</td>
+   <td class="r tnum">${q.ok?`<b class="${q.emJogo>0?'c-bad':'c-ok'}" title="IPB ${kbrl(q.eIpb)} · preço médio ${kbrl(q.ePm)} · %B1 ${kbrl(q.eB1)} · BT ${kbrl(q.eBT)} · BP ${kbrl(q.eBP)}">${q.emJogo>0?kbrl(q.emJogo):'—'}</b>`:'<span class="mf">—</span>'}</td>
+   <td style="white-space:normal;min-width:150px;font-size:12px">${q.ok&&q.alav.length?q.alav.slice(0,2).map(([n,v])=>`<b>${n}</b> ${kbrl(v)}`).join(' · '):'<span class="mf">—</span>'}</td>
    <td class="r tnum">${q.ok?`<span class="scT ${nv}" title="${nt} · ${q.gl}">${fx(q.q)}</span>`:'<span class="mf">—</span>'}</td>
    <td class="r tnum"><b title="${p.tl} ${fx(t.bolDia,1)}">${fx(m.bolDia,1)}</b></td>
    <td class="r tnum">${vsPct(fx(m.ipb,2),q.ok?q.p.ipb:null,`grupo ${fx(r.ipb||0,2)}`)}</td>
@@ -2267,9 +2298,9 @@ function tabelaCons(lst,titulo,sub,ic_){
    <td class="r tnum">${vsPct(`${pct(m.pBT)} · ${m.bpe?pct(m.pBP):'—'}`,q.ok?q.p.btbp:null,`meta ${pct(F.bt)} · ${pct(F.bp)}`)}</td>
    <td class="r tnum">${vsPct(brl(m.pm,2),q.ok?q.p.pm:null,`grupo ${brl(r.pm||0,2)}`)}</td>
    <td class="r tnum"><b title="grupo ${brl((r.ipb||0)*(r.pm||0))}">${brl(m.bm)}</b></td>
-   <td>${ua&&ua.dia===TODAY?`<span class="done">${ic('circle-check')}</span>`:`<button class="btn sm" data-creg="${c.id}">${ic(TIPOS[P.acao])}${P.acao==='1:1 com consultor'?'1:1':P.acao==='Reconhecimento'?'Reconhecer':'Ação'}</button>`}</td></tr>`}).join('')}
+   <td>${ua&&ua.dia===TODAY?`<span class="done">${ic('circle-check')}</span>`:`<button class="btn sm" data-creg="${c.id}">${ic(TIPOS[P.acao])}${QM[c.id]?QUAD[QM[c.id]].b:P.acao==='1:1 com consultor'?'1:1':P.acao==='Reconhecimento'?'Reconhecer':'Ação'}</button>`}</td></tr>`}).join('')}
   </tbody><tfoot><tr><td><p class="nm">Total · ${lst.length}</p></td>
-   <td class="r tnum"><b class="c-bad">${kbrl(jogo)}</b></td><td class="r tnum"><b>${fx(qMed)}</b></td>
+   <td></td><td class="r tnum"><b class="c-bad">${kbrl(jogo)}</b></td><td></td><td class="r tnum"><b>${fx(qMed)}</b></td>
    <td class="r tnum"><b title="${fx(T.bol)} boletos no período">${fx(T.dias?T.bol/T.dias:0,1)}</b></td>
    <td class="r tnum"><b>${fx(tIpb,2)}</b></td><td class="r tnum"><b>${pct(tB1)}</b></td>
    <td class="r tnum"><b class="${tBT>=F.bt&&tBP>=F.bp?'c-ok':'c-bad'}">${pct(tBT)} · ${pct(tBP)}</b></td><td class="r tnum"><b>${brl(tPm,2)}</b></td><td class="r tnum"><b>${brl(tBm)}</b></td><td></td></tr></tfoot></table></div></div>`;
@@ -2288,7 +2319,8 @@ function vCons(ls,cs){
  $('view').innerHTML=`<section class="sec">
   <div class="plan-hd"><div><h2>Consultores${S.pfil?`: ${PERFIS[S.pfil].n}`:''} (${lista.length})</h2><p>${perTxt()} · passe o mouse nos valores para ver a referência</p></div></div>
   <div class="pfil"><button class="pf ${!S.pfil?'on':''}" data-pfil="">${ic('users')}<span>Todos</span><b>${cs.length}</b></button>${Object.entries(PERFIS).filter(([k])=>cnt[k]).map(([k,P])=>`<button class="pf ${P.sev} ${S.pfil===k?'on':''}" data-pfil="${k}">${ic(P.ic)}<span>${P.n}</span><b>${cnt[k]}</b></button>`).join('')}</div>
-  ${tabelaCons(loja,`Consultores de loja (${loja.length})`,'Comparados com o cluster · qualidade de 0 a 100 (IPB 4, %B1 3, BT + BP 2, preço médio 1)','users')}
+  ${quadroCons(loja)}
+  ${tabelaCons(loja,`Consultores de loja (${loja.length})`,'Comparados com o cluster · performance de 0 a 100 (IPB 4, %B1 3, BT + BP 2, preço médio 1) · deixou de realizar = os mesmos indicadores em R$ por dia','users')}
   ${tabelaCons(dig,`Consultores digitais · WhatsApp (${dig.length})`,'Comparados só entre si','smartphone')}
   ${!loja.length&&!dig.length?'<p class="empty">Nenhum consultor neste filtro.</p>':''}
   ${prio.length?`<div class="plan-hd"><div><h2>Plano de cada consultor</h2></div></div><div class="acts3">${prio.map(consCard).join('')}</div>`:''}
@@ -2386,11 +2418,12 @@ $('fDias').addEventListener('click',e=>{
 });
 function irFoco(id){if(S.foco!==id)S.acSel=null;S.foco=id;S.tab='lojas';render();requestAnimationFrame(()=>$('foco')?.scrollIntoView({behavior:'smooth',block:'start'}))}
 document.addEventListener('click',e=>{
- const t=e.target.closest('[data-tab],[data-reg],[data-foco],[data-del],[data-sort],[data-novo],[data-drill],[data-verc],[data-chart],[data-acsel],[data-pfil],[data-creg],[data-dec],[data-gvo],[data-uso],[data-usonome],[data-constodos],[data-constl],[data-lojf],[data-acgest]');if(!t)return;
+ const t=e.target.closest('[data-tab],[data-reg],[data-foco],[data-del],[data-sort],[data-novo],[data-drill],[data-verc],[data-chart],[data-acsel],[data-pfil],[data-creg],[data-dec],[data-gvo],[data-uso],[data-usonome],[data-constodos],[data-constl],[data-lojf],[data-acgest],[data-quad]');if(!t)return;
  const d=t.dataset;
  if(d.constl){const l=lojaById(d.constl);S.reg=l.regional;S.praca=l.praca;S.gvo=l.gestor;S.loja=l.id;S.cons='';S.foco=l.id;fillFiltros();lembrarFiltro();render();$('view').scrollIntoView({behavior:'smooth',block:'start'});return}
  if(d.constodos){S.consTodos=true;render();return}
  if(d.lojf){S.lojF=d.lojf;render();return}
+ if(d.quad!=null){S.quad=d.quad;render();return}
  if(d.acgest!=null){S.acGest=S.acGest===d.acgest?'':d.acgest;render();return}
  if(d.uso){carregarUso(true).then(render);return}
  if(d.usonome!=null){S.usoNome=S.usoNome===d.usonome?'':d.usonome;render();return}
