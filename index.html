@@ -2290,7 +2290,7 @@ function tabelaCons(lst,titulo,sub,ic_){
   ${rows.map(c=>{const p=perfil(c),P=PERFIS[p.k],m=c.m,t=p.t,l=lojaById(c.loja),ua=ultAcao(c),q=qualCons(c),[nv,nt]=qNivel(q.q),r=q.ref||{};
    return `<tr><td><p class="nm" title="${esc(P.n)}">${esc(c.nome)}</p><p class="sub">${c.digital?`WhatsApp · ${c.lojas.length} loja${c.lojas.length>1?'s':''}`:esc(l.nome)}</p></td>
    <td class="r tnum">${q.ok?`<b class="${q.emJogo>0?'c-bad':'c-ok'}" title="IPB ${kbrl(q.eIpb)} · preço médio ${kbrl(q.ePm)} · %B1 ${kbrl(q.eB1)} · BT ${kbrl(q.eBT)} · BP ${kbrl(q.eBP)}">${q.emJogo>0?kbrl(q.emJogo):'—'}</b>`:'<span class="mf">—</span>'}</td>
-   <td style="white-space:normal;min-width:110px;font-size:11.5px">${q.ok&&q.alav.length?q.alav.slice(0,2).map(([n,v])=>`<b>${n}</b> ${kbrl(v)}`).join(' · '):'<span class="mf">—</span>'}</td>
+   <td style="white-space:normal;min-width:110px;font-size:11.5px">${q.ok&&q.alav.length?`<b>${q.alav[0][0]}</b> ${kbrl(q.alav[0][1])}`:'<span class="mf">—</span>'}</td>
    <td class="r tnum">${q.ok?`<span class="scT ${nv}" title="${nt} · ${q.gl}">${fx(q.q)}</span>`:'<span class="mf">—</span>'}</td>
    <td class="r tnum"><b title="grupo ${brl((r.ipb||0)*(r.pm||0))}">${brl(m.bm)}</b></td>
    <td class="r tnum"><b title="${p.tl} ${fx(t.bolDia,1)}">${fx(m.bolDia,1)}</b></td>
