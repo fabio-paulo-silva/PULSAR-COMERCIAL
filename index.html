@@ -229,6 +229,8 @@ th .si{display:inline-flex;align-items:center;gap:4px}
 th .si svg{width:12px;height:12px;opacity:.4}
 th.on .si svg{opacity:1;color:var(--success-ink)}
 td{padding:11px 8px;border-bottom:1px solid var(--border);white-space:nowrap;vertical-align:middle}
+/* consultores: colunas compactas e valores centralizados */
+.tcons th,.tcons td{padding:8px 3px;text-align:center}.tcons th{font-size:10px;letter-spacing:.02em;white-space:normal;line-height:1.2}.tcons th .si{justify-content:center}.tcons td{font-size:12.5px}.tcons th:first-child,.tcons td:first-child{text-align:left}.tcons td:first-child .nm{white-space:normal}.tcons td:first-child{min-width:120px}.tcons .btn.sm{padding-inline:8px}
 tbody tr:last-child td{border-bottom:0}
 tbody tr{transition:background .15s}
 tbody tr:hover{background:oklch(0.94 0.008 220 / .4)}
@@ -2284,24 +2286,24 @@ function tabelaCons(lst,titulo,sub,ic_){
  const tIpb=T.bol?T.it/T.bol:0,tPm=T.it?T.rec/T.it:0,tBm=T.bol?T.rec/T.bol:0,tB1=T.bol?T.b1/T.bol:0,tBT=T.bol?T.bt/T.bol:0,tBP=T.bpe?T.bp/T.bpe:0;
  const qs=lst.map(qualCons).filter(x=>x.ok),qMed=qs.length?sum(qs.map(x=>x.q))/qs.length:0,jogo=sum(qs.map(x=>x.emJogo));
  return `<div class="card"><div class="card-hd"><div><h2>${titulo}</h2><p>${sub}</p></div><span class="icchip t-accent">${ic(ic_)}</span></div>
-  <div class="tw tall t15"><table class="tcons"><thead><tr>${sortTh('cons','nome','Consultor')}${sortTh('cons','emJogo','Deixou de realizar/dia','r')}<th>Onde está o dinheiro</th>${sortTh('cons','q','Performance','r')}${sortTh('cons','bolDia','Boletos/dia','r')}${sortTh('cons','ipb','IPB','r')}${sortTh('cons','pb1','%B1','r')}${sortTh('cons','pBT','BT · BP','r')}${sortTh('cons','pm','Preço médio','r')}${sortTh('cons','bm','Boleto médio','r')}<th></th></tr></thead><tbody>
+  <div class="tw tall t15"><table class="tcons"><thead><tr>${sortTh('cons','nome','Consultor')}${sortTh('cons','emJogo','Deixou de realizar/dia','r')}<th>Onde está o dinheiro</th>${sortTh('cons','q','Performance','r')}${sortTh('cons','bm','Boleto médio','r')}${sortTh('cons','bolDia','Boletos/dia','r')}${sortTh('cons','ipb','IPB','r')}${sortTh('cons','pb1','%B1','r')}${sortTh('cons','pBT','BT · BP','r')}${sortTh('cons','pm','Preço médio','r')}<th></th></tr></thead><tbody>
   ${rows.map(c=>{const p=perfil(c),P=PERFIS[p.k],m=c.m,t=p.t,l=lojaById(c.loja),ua=ultAcao(c),q=qualCons(c),[nv,nt]=qNivel(q.q),r=q.ref||{};
    return `<tr><td><p class="nm" title="${esc(P.n)}">${esc(c.nome)}</p><p class="sub">${c.digital?`WhatsApp · ${c.lojas.length} loja${c.lojas.length>1?'s':''}`:esc(l.nome)}</p></td>
    <td class="r tnum">${q.ok?`<b class="${q.emJogo>0?'c-bad':'c-ok'}" title="IPB ${kbrl(q.eIpb)} · preço médio ${kbrl(q.ePm)} · %B1 ${kbrl(q.eB1)} · BT ${kbrl(q.eBT)} · BP ${kbrl(q.eBP)}">${q.emJogo>0?kbrl(q.emJogo):'—'}</b>`:'<span class="mf">—</span>'}</td>
-   <td style="white-space:normal;min-width:150px;font-size:12px">${q.ok&&q.alav.length?q.alav.slice(0,2).map(([n,v])=>`<b>${n}</b> ${kbrl(v)}`).join(' · '):'<span class="mf">—</span>'}</td>
+   <td style="white-space:normal;min-width:110px;font-size:11.5px">${q.ok&&q.alav.length?q.alav.slice(0,2).map(([n,v])=>`<b>${n}</b> ${kbrl(v)}`).join(' · '):'<span class="mf">—</span>'}</td>
    <td class="r tnum">${q.ok?`<span class="scT ${nv}" title="${nt} · ${q.gl}">${fx(q.q)}</span>`:'<span class="mf">—</span>'}</td>
+   <td class="r tnum"><b title="grupo ${brl((r.ipb||0)*(r.pm||0))}">${brl(m.bm)}</b></td>
    <td class="r tnum"><b title="${p.tl} ${fx(t.bolDia,1)}">${fx(m.bolDia,1)}</b></td>
    <td class="r tnum">${vsPct(fx(m.ipb,2),q.ok?q.p.ipb:null,`grupo ${fx(r.ipb||0,2)}`)}</td>
    <td class="r tnum">${vsPct(pct(m.pb1),q.ok?q.p.b1:null,`grupo ${pct(r.b1||0)}`)}</td>
    <td class="r tnum">${vsPct(`${pct(m.pBT)} · ${m.bpe?pct(m.pBP):'—'}`,q.ok?q.p.btbp:null,`meta ${pct(F.bt)} · ${pct(F.bp)}`)}</td>
    <td class="r tnum">${vsPct(brl(m.pm,2),q.ok?q.p.pm:null,`grupo ${brl(r.pm||0,2)}`)}</td>
-   <td class="r tnum"><b title="grupo ${brl((r.ipb||0)*(r.pm||0))}">${brl(m.bm)}</b></td>
-   <td>${ua&&ua.dia===TODAY?`<span class="done">${ic('circle-check')}</span>`:`<button class="btn sm" data-creg="${c.id}">${ic(TIPOS[P.acao])}${QM[c.id]?QUAD[QM[c.id]].b:P.acao==='1:1 com consultor'?'1:1':P.acao==='Reconhecimento'?'Reconhecer':'Ação'}</button>`}</td></tr>`}).join('')}
+   <td>${ua&&ua.dia===TODAY?`<span class="done">${ic('circle-check')}</span>`:`<button class="btn sm" data-creg="${c.id}">${ic(TIPOS[P.acao])}${P.acao==='1:1 com consultor'?'1:1':P.acao==='Reconhecimento'?'Reconhecer':'Ação'}</button>`}</td></tr>`}).join('')}
   </tbody><tfoot><tr><td><p class="nm">Total · ${lst.length}</p></td>
    <td class="r tnum"><b class="c-bad">${kbrl(jogo)}</b></td><td></td><td class="r tnum"><b>${fx(qMed)}</b></td>
-   <td class="r tnum"><b title="${fx(T.bol)} boletos no período">${fx(T.dias?T.bol/T.dias:0,1)}</b></td>
+   <td class="r tnum"><b>${brl(tBm)}</b></td><td class="r tnum"><b title="${fx(T.bol)} boletos no período">${fx(T.dias?T.bol/T.dias:0,1)}</b></td>
    <td class="r tnum"><b>${fx(tIpb,2)}</b></td><td class="r tnum"><b>${pct(tB1)}</b></td>
-   <td class="r tnum"><b class="${tBT>=F.bt&&tBP>=F.bp?'c-ok':'c-bad'}">${pct(tBT)} · ${pct(tBP)}</b></td><td class="r tnum"><b>${brl(tPm,2)}</b></td><td class="r tnum"><b>${brl(tBm)}</b></td><td></td></tr></tfoot></table></div></div>`;
+   <td class="r tnum"><b class="${tBT>=F.bt&&tBP>=F.bp?'c-ok':'c-bad'}">${pct(tBT)} · ${pct(tBP)}</b></td><td class="r tnum"><b>${brl(tPm,2)}</b></td><td></td></tr></tfoot></table></div></div>`;
 }
 // Tabela com todos os consultores, rolável: altura de até 15 linhas, limitada a 80% da tela; o total fica fixo no rodapé
 function altura15(){

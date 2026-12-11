@@ -128,6 +128,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 th{position:sticky;top:0;background:var(--card);text-align:left;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--muted-fg);padding:10px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
 th.s{cursor:pointer;user-select:none} th.s:hover{color:var(--foreground)} th.on{color:var(--foreground)}
 td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:middle;white-space:nowrap}
+/* consultores: colunas compactas e valores centralizados (cabe sem rolar para o lado) */
+@media (min-width:761px){table.tb.tb-cons th,table.tb.tb-cons td{padding:6px 4px;text-align:center}table.tb.tb-cons th{font-size:9.5px;letter-spacing:0;white-space:normal;line-height:1.2}table.tb.tb-cons td{font-size:12px}table.tb.tb-cons td.c-nome,table.tb.tb-cons th[data-k=nome]{text-align:left}table.tb.tb-cons td.c-nome .nm{white-space:normal;min-width:0}table.tb.tb-cons td.c-nome{min-width:120px;max-width:165px;white-space:normal}table.tb.tb-cons td.c-nome .sub{white-space:normal;font-size:11px}table.tb.tb-cons th:first-child,table.tb.tb-cons td.c-pos{padding-inline:2px;width:18px;font-size:11px}table.tb.tb-cons .scT{min-width:34px;padding:2px 6px}table.tb.tb-cons td .sub{font-size:11px}table.tb.tb-cons td.c-onde{white-space:normal;min-width:96px;font-size:11.5px}}
 .r{text-align:right}
 tr.click{cursor:pointer} tr.click:hover td{background:var(--muted)}
 .nm{font-weight:700} .sub{font-size:12px;color:var(--muted-fg)}
@@ -203,6 +205,8 @@ select{background:var(--background)}
 .seg button{border:0;background:none;border-radius:9px;padding:6px 14px;font-weight:800;color:var(--muted-fg)}
 .seg button.on{background:var(--primary);color:var(--primary-fg)}
 .tb td,.tb th{padding:9px 12px}
+.scT{display:inline-block;min-width:40px;text-align:center;border-radius:8px;padding:2px 8px;font-weight:800;font-family:var(--font-display)}
+.scT.crit{background:var(--destructive);color:#fff} .scT.alto{background:var(--warning);color:oklch(0.25 0.06 70)} .scT.medio{background:var(--muted)} .scT.pos{background:var(--primary);color:var(--primary-fg)}
 .tb th.s{cursor:pointer} .tb th.s:hover{color:var(--foreground)}
 .tb th .ar{opacity:.8}
 .tb .nm{white-space:normal;min-width:150px}
@@ -682,7 +686,7 @@ function tabela(id,titulo,sub,cols,rows,extra='',rodape=''){
  rows=[...rows].sort((a,b)=>{const x=col.v(a),y=col.v(b);return (x==null)-(y==null)||(x<y?-1:x>y?1:0)*o.d});
  return `<div class="card"><div class="card-hd"><div><h2>${titulo}</h2></div></div>${extra}
   <div class="msort"><label for="ms_${id}">Ordenar por</label><select id="ms_${id}" data-ms="${id}">${cols.map(c=>`<option value="${c.k}" ${c.k===o.k?'selected':''}>${c.t}${c.k==='nome'?' (A–Z)':' (maior primeiro)'}</option>`).join('')}</select></div>
-  <div class="tw tall"><table class="tb"><thead><tr><th>#</th>${cols.map(c=>`<th class="s ${c.r?'r':''} ${c.k===o.k?'on':''}" data-tb="${id}" data-k="${c.k}">${c.t}${c.k===o.k?` <span class="ar">${o.d<0?'↓':'↑'}</span>`:''}</th>`).join('')}</tr></thead>
+  <div class="tw tall"><table class="tb tb-${id}"><thead><tr><th>#</th>${cols.map(c=>`<th class="s ${c.r?'r':''} ${c.k===o.k?'on':''}" data-tb="${id}" data-k="${c.k}">${c.t}${c.k===o.k?` <span class="ar">${o.d<0?'↓':'↑'}</span>`:''}</th>`).join('')}</tr></thead>
   <tbody>${rows.map((r,i)=>`<tr><td class="mf tnum c-pos">${i+1}</td>${cols.map(c=>`<td class="${c.r?'r':''} c-${c.k}" data-l="${c.t}">${c.h(r)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length+1}" class="mf">Sem dados.</td></tr>`}</tbody>
   ${rows.length?`<tfoot><tr><td class="c-pos"><b>Total</b></td>${cols.map(c=>`<td class="${c.r?'r':''} c-${c.k}" data-l="${c.t}">${c.tot?c.tot(rows):''}</td>`).join('')}</tr></tfoot>`:''}</table></div>${rodape}</div>`;
 }
@@ -803,14 +807,14 @@ function tabelaCons(){
  const T=(rs,k)=>sum(rs.map(r=>r[k]));
  const nm={k:'nome',t:'Consultor',v:r=>r.nome,h:r=>`<p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.loja)}${r.gvo?' · '+esc(r.gvo):''}</p>`};
  const cols=[nm,
-  {k:'perf',t:'Performance',r:1,v:r=>r.perf,h:r=>r.perf==null?TRACO:`<b class="${corPerf(r.perf)}">${fx(r.perf)}</b><p class="sub">${nivelPerf(r.perf)}</p>`,tot:()=>''},
+  {k:'perf',t:'Performance',r:1,v:r=>r.perf,h:r=>r.perf==null?TRACO:`<span class="scT ${r.perf<25?'crit':r.perf<50?'alto':r.perf<75?'medio':'pos'}" title="${nivelPerf(r.perf)}">${fx(r.perf)}</span>`,tot:()=>''},
   {k:'dg',t:rotDG,r:1,v:r=>r.dg,h:r=>r.dg==null?TRACO:r.dg>.5?`<b class="c-bad" title="${esc(r.alav.map(([n,v])=>n+' '+kbrl(v)).join(' · '))}">${brl(r.dg)}</b>`:'<span class="c-ok">—</span>',tot:rs=>`<b class="c-bad">${brl(T(rs.filter(r=>r.dg!=null),'dg'))}</b>`},
   {k:'onde',t:'Onde está o dinheiro',v:r=>r.alav.length?r.alav[0][1]:0,h:r=>r.alav.length?`<span style="font-size:12px">${r.alav.slice(0,2).map(([n,v])=>`<b>${n}</b> ${kbrl(v)}`).join(' · ')}</span>`:TRACO,tot:()=>''},
   {k:'meta',t:M_?'Meta do mês':'Meta do dia',r:1,v:r=>r.meta,h:r=>r.meta>0?brl(r.meta):SEMMETA,tot:rs=>brl(T(rs,'meta'))},
   {k:'real',t:'Realizado',r:1,v:r=>r.real,h:r=>`<b>${brl(r.real)}</b>`,tot:rs=>brl(T(rs,'real'))},
   {k:'at',t:'% Ating.',r:1,v:r=>r.meta>0?r.real/r.meta:null,h:r=>r.meta>0?atCel(r.real,r.meta):TRACO,tot:rs=>comMeta(rs).length?atCel(T(comMeta(rs),'real'),T(comMeta(rs),'meta')):TRACO},
+  {k:'bm',t:'BM',r:1,v:r=>r.bol?r.real/r.bol:null,h:r=>r.bol?brl(r.real/r.bol):TRACO,tot:rs=>T(rs,'bol')?brl(T(rs,'real')/T(rs,'bol')):TRACO},
   {k:'bol',t:'Boletos',r:1,v:r=>r.bol,h:r=>fx(r.bol),tot:rs=>fx(T(rs,'bol'))},
-  {k:'bm',t:'BM',r:1,v:r=>r.bol?r.real/r.bol:null,h:r=>r.bol?brl(r.real/r.bol,2):TRACO,tot:rs=>T(rs,'bol')?brl(T(rs,'real')/T(rs,'bol'),2):TRACO},
   {k:'ipb',t:'I/B',r:1,v:r=>r.bol?r.it/r.bol:null,h:r=>r.bol?fx(r.it/r.bol,2):TRACO,tot:rs=>T(rs,'bol')?fx(T(rs,'it')/T(rs,'bol'),2):TRACO},
   {k:'b1',t:'% B1',r:1,v:r=>r.bol?r.b1/r.bol:null,h:r=>r.bol?pct(r.b1/r.bol,1):TRACO,tot:rs=>T(rs,'bol')?pct(T(rs,'b1')/T(rs,'bol'),1):TRACO},
   {k:'bp',t:'BP',r:1,v:r=>r.bpe?r.bp/r.bpe:null,h:r=>r.bpe?`<span class="${r.bp/r.bpe>=META_BP?'c-ok':'c-bad'}">${pct(r.bp/r.bpe)}</span>`:TRACO,tot:rs=>T(rs,'bpe')?pct(T(rs,'bp')/T(rs,'bpe')):TRACO},
