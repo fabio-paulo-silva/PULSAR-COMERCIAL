@@ -60,8 +60,16 @@ except ImportError:
     MOTOR = None
 
 
+def ler_csv(caminho: Path, **kw) -> pd.DataFrame:
+    """Export do Retaguarda em CSV (separador ;, vírgula decimal, latin-1): mesmas colunas do Excel."""
+    return pd.read_csv(caminho, sep=";", decimal=",", thousands=".", encoding="latin-1", low_memory=False,
+                       usecols=kw.get("usecols"), nrows=kw.get("nrows"), dtype={"Loja": str, "Data": str, "Hora": str})
+
+
 def ler_excel(caminho: Path, **kw) -> pd.DataFrame:
-    """Lê um Excel; se estiver aberto (bloqueado), lê uma cópia temporária."""
+    """Lê um Excel (ou CSV do Retaguarda); se estiver aberto (bloqueado), lê uma cópia temporária."""
+    if Path(caminho).suffix.lower() == ".csv":
+        return ler_csv(Path(caminho), **kw)
     reserva = PASTA_CACHE / caminho.name
     try:
         df = pd.read_excel(caminho, engine=MOTOR, **kw)
@@ -200,8 +208,10 @@ def ler_ano_anterior(ini_mes):
     """Mesmo mês do ano anterior (ex.: Dados/Outubro 2025/cupom_venda_2025-10-01_a_2025-10-31.xlsx).
     Mesmas regras do mês atual (só efetivados, brinde fora, sacola descontada). None se não houver arquivo."""
     alvo = (ini_mes.year - 1, ini_mes.month)
-    arqs = sorted(a for a in PASTA_VENDAS.rglob("cupom_venda*.xlsx")
+    arqs = sorted(a for a in list(PASTA_VENDAS.rglob("cupom_venda*.xlsx")) + list(PASTA_VENDAS.rglob("cupom_venda*.csv"))
                   if not a.name.startswith("~$") and "Hoje" not in a.parts and mes_do_arquivo(a) == alvo)
+    vistos = set()   # o mesmo export salvo em duas pastas conta uma vez
+    arqs = [a for a in arqs if not (a.name in vistos or vistos.add(a.name))]
     if not arqs:
         return None, []
     v = pd.concat([agregar_arquivo(a) for a in arqs], ignore_index=True)
