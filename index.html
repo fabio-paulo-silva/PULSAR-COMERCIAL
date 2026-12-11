@@ -1659,11 +1659,10 @@ function decisao(l,forcar){
   return{...base,k:'bm',g:'bmsaud',alvo:bmN,bolTeto:bolN,cresc,limBM:bolN>teto+.5,bmMax:mx,ipbN:dv.ipb,pmN:dv.pm,atual:m.bm,
    meta:`Meta: BM ${brl(bmN)} hoje (${fx(bolN)} boletos, IPB ${fx(dv.ipb,2)}, PM ${brl(dv.pm,2)})`};
  }
- // Sem ano passado (loja nova ou fim do mês): o indicador abaixo do alvo que mais tira receita
- const ALVO={bol:bolPelaFaixa(m.hoje,alvosHoje(m).b),ipb:m.ipbAlvo?faixa(m.ipbAlvo,IPB_FAIXA):0,pm:m.pmAlvo?faixa(m.pmAlvo,PM_FAIXA):0},ATU={bol:base.bol7,ipb:m.ipb,pm:m.pm},peso={bol:m.iBol,ipb:m.iIpb,pm:m.iPm};
- const abaixo=['bol','ipb','pm'].filter(x=>ALVO[x]>0&&ATU[x]<ALVO[x]);
- const k=abaixo.length?abaixo.sort((p,q)=>peso[p]-peso[q])[0]:['bol','ipb','pm'].sort((p,q)=>ATU[p]/ALVO[p]-ATU[q]/ALVO[q])[0];
- return{...base,k,g:IND[k].g,alvo:ALVO[k],atual:ATU[k],meta:`Meta: ${FMT[k](ALVO[k])} hoje`};
+ // Sem ano passado (loja nova ou mês sem base): mesmo formato para todas as lojas — boletos pela meta e o BM alvo
+ // (BM entre R$ 180 e R$ 210), com I/P e preço médio necessários; o "Como" mostra só o que precisa subir
+ const alvo=bolPelaFaixa(m.hoje,alvosHoje(m).b);
+ return{...base,k:'bol',g:'fluxo',alvo,atual:base.bol7,meta:`Meta: ${FMT.bol(alvo)} hoje`};
 }
 // Necessário hoje para o conjunto filtrado: soma dos boletos do "Garantir" de cada loja; BM = meta de hoje ÷ boletos;
 // IPB e PM dividem o BM na proporção atual do período
@@ -1686,12 +1685,17 @@ function garantirHTML(d){
 }
 // Como fazer: listas fixas e diretas para o gerente (boletos e IPB). Card de boletos + boleto médio mostra as duas.
 const ACOES_BOL=['Potencializar Calçada Perfumada','Ativação de clientes via WhatsApp','Prospecção de vendas in company','Potencialização da Sacola Premiada na rua'];
+const ACOES_PM=['Indicar itens de maior valor (perfumaria e kits) no atendimento','Combos e kits presenteáveis do ciclo','Boleto Promocional no fechamento'];
 const ACOES_IPB=['Grande foco em BP e BT','Diminuição do % de B1','Potencialização Boti Outlet','Revisar todas as alavancas do ciclo','Confecção de combos'];
+// Como fazer: mostra só o que precisa subir hoje — boletos (acima da média dos últimos 7 dias), I/P e preço médio
+// (o necessário para o BM do dia contra o realizado no mês)
 function comoDecisao(d){
  const bloco=(icn,tit,l)=>`<div class="do">${ic(icn)}<div><b>${tit}</b><ul class="blt">${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>`;
- const bol=d.k==='bol'||d.k==='bm',ipb=d.k!=='bol';
- const html=(bol?bloco('receipt','Para mais boletos',ACOES_BOL):'')+(ipb?bloco('shopping-bag','Para mais IPB',ACOES_IPB):'');
- const lista=[...(bol?ACOES_BOL:[]),...(ipb?ACOES_IPB:[])];
+ const m=M[d.loja.id],nb=d.k==='bm'?d.bolTeto:d.k==='bol'?d.alvo:0,bm=nb?m.hoje/nb:0,dv=bm?dividirBM(bm,m.ipb,m.pm):null;
+ let bol=d.k==='bm'||(d.k==='bol'&&d.alvo>(d.bol7||0)*1.02),ipb=d.k==='ipb'||(dv&&dv.ipb>m.ipb+.01),pm=d.k==='pm'||(dv&&dv.pm>m.pm+.5);
+ if(!bol&&!ipb&&!pm)bol=true;
+ const html=(bol?bloco('receipt','Para mais boletos',ACOES_BOL):'')+(ipb?bloco('shopping-bag','Para mais IPB',ACOES_IPB):'')+(pm?bloco('tag','Para mais preço médio',ACOES_PM):'');
+ const lista=[...(bol?ACOES_BOL:[]),...(ipb?ACOES_IPB:[]),...(pm?ACOES_PM:[])];
  return{html,tipo:bol?'Calçada Perfumada':'BT e BP no fechamento',txt:lista.join(' · ')};
 }
 const sevDec=d=>{if(d.ok)return 'pos';const r=d.valor/(M[d.loja.id].hoje||1);return r>=.25?'crit':r>=.1?'alto':'medio'};
