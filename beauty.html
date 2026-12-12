@@ -952,7 +952,22 @@ const carregar=mes=>fetch((mes?`data/dia_${mes}.json`:'data/dia.json')+'?v='+Dat
  const lm=Date.parse(r.headers.get('Last-Modified')||'');return r.json().then(j=>{j._pub=isNaN(lm)?null:new Date(lm);return j})});
 const ultimoDoMes=()=>[ultimoDia('varejo'),ultimoDia('vd')].sort().pop()||B.dias[B.dias.length-1];
 function fillMes(){const ms=MESES.length?MESES:[B.mes];$('fMes').innerHTML=ms.map(m=>`<option value="${m}" ${m===S.mes?'selected':''}>${MESES_PT[+m.slice(5)-1]}/${m.slice(0,4)}</option>`).join('')}
-function usar(j,manterDia){B=j;normalizar();aplicarDesafio();S.mes=B.mes;
+// Filtros vindos do Painel do mês (?reg=&praca=&gvo=&loja=): aplicados uma vez, só se existirem nos dados
+let URLF=(()=>{const q=new URLSearchParams(location.search);return ['reg','praca','gvo','loja'].some(k=>q.get(k))?{reg:q.get('reg')||'',praca:q.get('praca')||'',gvo:q.get('gvo')||'',loja:q.get('loja')||''}:null})();
+function aplicarUrlFiltro(){
+ if(!URLF)return;const f=URLF;URLF=null;const ls=[...B.varejo.lojas,...B.vd.lojas],l=f.loja&&ls.find(x=>x.id===f.loja);
+ if(l){S.reg=l.regional;S.praca=l.praca;S.gvo=l.gvo;S.loja=l.id;return}
+ const ok=(k,fn)=>f[k]&&ls.some(x=>fn(x)===f[k]);if(ok('reg',x=>x.regional))S.reg=f.reg;if(ok('praca',x=>x.praca))S.praca=f.praca;if(ok('gvo',x=>x.gvo))S.gvo=f.gvo;
+}
+// "Plano do dia": leva os filtros atuais para o Painel do mês (a praça OCE-1/OCE-2 vira OCE lá)
+function linkPlano(){
+ const q=new URLSearchParams(),lj=S.loja&&[...B.varejo.lojas,...B.vd.lojas].find(x=>x.id===S.loja);
+ if(lj)q.set('loja',lj.id);else{if(S.reg)q.set('reg',S.reg);if(S.praca)q.set('praca',S.praca.replace(/^OCE-\d$/,'OCE'));if(S.gvo)q.set('gvo',S.gvo)}
+ const m={0:'oficial',1:'desafio',3:'super'}[NIVEL_META];if(m)q.set('meta',m);
+ return 'index.html'+(q.toString()?'?'+q:'');
+}
+document.addEventListener('click',e=>{const a=e.target.closest('a.pulsebtn');if(a&&B)a.href=linkPlano()},true);
+function usar(j,manterDia){B=j;normalizar();aplicarUrlFiltro();aplicarDesafio();S.mes=B.mes;
  if(!manterDia||![...S.sel].every(d=>B.dias.includes(d))){S.dia=ultimoDoMes();escolher(S.visao==='mes'?diasAte(S.dia):[S.dia])}else escolher([...S.sel]);
  fillMes();fillFiltros();render()}
 $('fMes').addEventListener('change',e=>{carregar(e.target.value).then(j=>usar(j,false)).catch(()=>{$('aviso').innerHTML='<div class="aviso">Não foi possível abrir esse mês.</div>'})});
