@@ -2397,6 +2397,10 @@ function filtroInicial(){
  else{const ok=(k,fn)=>f[k]&&lojas.some(x=>fn(x)===f[k]);if(ok('reg',x=>x.regional))S.reg=f.reg;if(ok('praca',x=>x.praca))S.praca=f.praca;if(ok('gvo',x=>x.gestor))S.gvo=f.gvo}
 }
 const setFiltro=(k,v)=>{S[k]=v;S.foco=S.loja||null;fillFiltros();lembrarFiltro();render()};
+// "Acompanhamento do dia": leva os filtros atuais para o Acompanhamento Diário
+document.addEventListener('click',e=>{const a=e.target.closest('a.pulsebtn');if(!a)return;const q=new URLSearchParams();
+ if(S.loja)q.set('loja',S.loja);else{if(S.reg)q.set('reg',S.reg);if(S.praca)q.set('praca',S.praca);if(S.gvo)q.set('gvo',S.gvo)}
+ q.set('meta',{1:'desafio',3:'super'}[DESAFIO]||'oficial');a.href='beauty.html?'+q},true);
 $('fReg').addEventListener('change',e=>setFiltro('reg',e.target.value));
 $('fPraca').addEventListener('change',e=>setFiltro('praca',e.target.value));
 $('fGvo').addEventListener('change',e=>setFiltro('gvo',e.target.value));
