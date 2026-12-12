@@ -809,7 +809,7 @@ function tabelaCons(){
  const T=(rs,k)=>sum(rs.map(r=>r[k]));
  const nm={k:'nome',t:'Consultor',v:r=>r.nome,h:r=>`<p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.loja)}${r.gvo?' · '+esc(r.gvo):''}</p>`};
  const cols=[nm,
-  {k:'perf',t:'Performance',r:1,v:r=>r.perf,h:r=>r.perf==null?TRACO:`<span class="scT ${r.perf<25?'crit':r.perf<50?'alto':r.perf<75?'medio':'pos'}" title="${nivelPerf(r.perf)}">${fx(r.perf)}</span>`,tot:()=>''},
+  {k:'perf',t:'Ranking de Performance',r:1,v:r=>r.perf,h:r=>r.perf==null?TRACO:`<span class="scT ${r.perf<25?'crit':r.perf<50?'alto':r.perf<75?'medio':'pos'}" title="${nivelPerf(r.perf)}">${fx(r.perf)}</span>`,tot:()=>''},
   {k:'dg',t:rotDG,r:1,v:r=>r.dg,h:r=>r.dg==null?TRACO:r.dg>.5?`<b class="c-bad" title="${esc(r.alav.map(([n,v])=>n+' '+kbrl(v)).join(' · '))}">${brl(r.dg)}</b>`:'<span class="c-ok">—</span>',tot:rs=>`<b class="c-bad">${brl(T(rs.filter(r=>r.dg!=null),'dg'))}</b>`},
   {k:'onde',t:'Onde está o dinheiro',v:r=>r.alav.length?r.alav[0][1]:0,h:r=>r.alav.length?`<span style="font-size:12px">${`<b>${r.alav[0][0]}</b> ${kbrl(r.alav[0][1])}`}</span>`:TRACO,tot:()=>''},
   {k:'meta',t:M_?'Meta do mês':'Meta do dia',r:1,v:r=>r.meta,h:r=>r.meta>0?brl(r.meta):SEMMETA,tot:rs=>brl(T(rs,'meta'))},
