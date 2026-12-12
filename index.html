@@ -230,7 +230,7 @@ th .si svg{width:12px;height:12px;opacity:.4}
 th.on .si svg{opacity:1;color:var(--success-ink)}
 td{padding:11px 8px;border-bottom:1px solid var(--border);white-space:nowrap;vertical-align:middle}
 /* consultores: colunas compactas e valores centralizados */
-.tcons th,.tcons td{padding:8px 3px;text-align:center}.tcons th{font-size:10.5px;letter-spacing:.02em;white-space:normal;line-height:1.2}.tcons th .si{justify-content:center}.tcons td{font-size:13px}.tcons th:first-child,.tcons td:first-child{text-align:left}.tcons td:first-child .nm{white-space:normal}.tcons td:first-child{min-width:120px}.tcons .btn.sm{padding-inline:8px}
+.tcons th,.tcons td{padding:8px 3px;text-align:center}.tcons th{font-size:10.5px;letter-spacing:.02em;white-space:normal;line-height:1.2}.tcons th .si{justify-content:center}.tcons td{font-size:13px}.tcons th:first-child,.tcons td:first-child{text-align:left}.tcons td:first-child .nm{white-space:normal}.tcons td:first-child{min-width:120px;max-width:170px;white-space:normal}.tcons td:first-child .sub{white-space:normal}.tcons .btn.sm{padding-inline:8px}
 tbody tr:last-child td{border-bottom:0}
 tbody tr{transition:background .15s}
 tbody tr:hover{background:oklch(0.94 0.008 220 / .4)}
@@ -2286,7 +2286,7 @@ function tabelaCons(lst,titulo,sub,ic_){
  const tIpb=T.bol?T.it/T.bol:0,tPm=T.it?T.rec/T.it:0,tBm=T.bol?T.rec/T.bol:0,tB1=T.bol?T.b1/T.bol:0,tBT=T.bol?T.bt/T.bol:0,tBP=T.bpe?T.bp/T.bpe:0;
  const qs=lst.map(qualCons).filter(x=>x.ok),qMed=qs.length?sum(qs.map(x=>x.q))/qs.length:0,jogo=sum(qs.map(x=>x.emJogo));
  return `<div class="card"><div class="card-hd"><div><h2>${titulo}</h2><p>${sub}</p></div><span class="icchip t-accent">${ic(ic_)}</span></div>
-  <div class="tw tall t15"><table class="tcons"><thead><tr>${sortTh('cons','nome','Consultor')}${sortTh('cons','emJogo','Deixou de realizar/dia','r')}<th>Onde está o dinheiro</th>${sortTh('cons','q','Performance','r')}${sortTh('cons','bm','Boleto médio','r')}${sortTh('cons','bolDia','Boletos/dia','r')}${sortTh('cons','ipb','IPB','r')}${sortTh('cons','pb1','%B1','r')}${sortTh('cons','pBT','BT · BP','r')}${sortTh('cons','pm','Preço médio','r')}<th></th></tr></thead><tbody>
+  <div class="tw tall t15"><table class="tcons"><thead><tr>${sortTh('cons','nome','Consultor')}${sortTh('cons','emJogo','Deixou de realizar/dia','r')}<th>Onde está o dinheiro</th>${sortTh('cons','q','Ranking de Performance','r')}${sortTh('cons','bm','Boleto médio','r')}${sortTh('cons','bolDia','Boletos/dia','r')}${sortTh('cons','ipb','IPB','r')}${sortTh('cons','pb1','%B1','r')}${sortTh('cons','pBT','BT · BP','r')}${sortTh('cons','pm','Preço médio','r')}<th></th></tr></thead><tbody>
   ${rows.map(c=>{const p=perfil(c),P=PERFIS[p.k],m=c.m,t=p.t,l=lojaById(c.loja),ua=ultAcao(c),q=qualCons(c),[nv,nt]=qNivel(q.q),r=q.ref||{};
    return `<tr><td><p class="nm" title="${esc(P.n)}">${esc(c.nome)}</p><p class="sub">${c.digital?`WhatsApp · ${c.lojas.length} loja${c.lojas.length>1?'s':''}`:esc(l.nome)}</p></td>
    <td class="r tnum">${q.ok?`<b class="${q.emJogo>0?'c-bad':'c-ok'}" title="IPB ${kbrl(q.eIpb)} · preço médio ${kbrl(q.ePm)} · %B1 ${kbrl(q.eB1)} · BT ${kbrl(q.eBT)} · BP ${kbrl(q.eBP)}">${q.emJogo>0?kbrl(q.emJogo):'—'}</b>`:'<span class="mf">—</span>'}</td>
