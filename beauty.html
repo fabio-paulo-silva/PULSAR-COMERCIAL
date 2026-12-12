@@ -800,6 +800,9 @@ function gapConsultores(){   // id|dia -> meta com GAP (sobre a meta já com des
  const out={};for(const id in g){const ls=g[id].sort((a,b)=>a[0]<b[0]?-1:1),mg=metaComGap(ls);for(const d in mg)out[id+'|'+d]=mg[d]}
  return out;
 }
+// Gestor que vende na própria loja não entra como consultor (mesmo primeiro e último nome do GVO/gerente da loja)
+const tokNome=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().split(/\s+/).filter(Boolean);
+const mesmoNome=(a,b)=>{const x=tokNome(a),y=tokNome(b);return x.length>0&&y.length>0&&x[0]===y[0]&&x[x.length-1]===y[y.length-1]};
 function tabelaCons(){
  const C=B.consultores;if(!C||!C.linhas.length)return '<div class="card"><div class="card-hd"><div><h2>Consultores</h2></div></div><p class="mf" style="padding:16px 20px">Sem metas por consultor neste mês.</p></div>';
  const lj={};B.varejo.lojas.forEach(l=>{if(!lj[l.id])lj[l.id]=l});
@@ -808,6 +811,7 @@ function tabelaCons(){
  for(const [id,d,m,r,b,i,b1,bt,bp,bpe] of C.linhas){
   if(d.slice(0,7)!==mes||(!M_&&!S.sel.has(d)))continue;
   const inf=C.info[id]||[id,''],l=lj[inf[1]];
+  if(l&&(mesmoNome(inf[0],l.gvo)||mesmoNome(inf[0],l.gcv)))continue;
   const x=g[id]=g[id]||{id,nome:inf[0],l,loja:l?l.nome:inf[1],gvo:l?l.gvo:'',grupo:l&&/^qdb/i.test(l.nome)?'QDB':(l&&l.cluster)||'—',meta:0,real:0,bol:0,it:0,b1:0,bt:0,bp:0,bpe:0,perf:null};
   x.meta+=GAPC?(GAPC[id+'|'+d]??m*f):m*f;
   if(S.sel.has(d)){x.real+=r;x.bol+=b;x.it+=i;x.b1+=b1||0;x.bt+=bt||0;x.bp+=bp||0;x.bpe+=bpe||0}
