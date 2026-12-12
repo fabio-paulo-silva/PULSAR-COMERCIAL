@@ -820,6 +820,8 @@ function init(json){
  const ri=+D.referencia.inicio.slice(5,7)-1,rf=+D.referencia.fim.slice(5,7)-1;
  REFTXT=`${MESES[ri].slice(0,3)}–${MESES[rf].slice(0,3)}`;
  lojas=D.lojas.filter(l=>sum(l.meta)>0);
+ {const G={};(D.pessoas||[]).forEach(p=>(p.lojas||[]).forEach(id=>{(G[id]=G[id]||[]).push(p.nome)}));D.lojas.forEach(l=>{(G[l.id]=G[l.id]||[]).push(l.gestor)});
+  D.consultores=D.consultores.filter(c=>!(G[c.loja]||[]).some(n=>mesmoNome(c.nome,n)))}
  cons=juntaDigitais(D.consultores);
  PB=D.planoBM||null;if(PB&&PB.b1Meta)F.b1=PB.b1Meta;
  guardar(lojas);guardar(cons);
@@ -2253,6 +2255,9 @@ function pctil(arr,x){let lo=0,eq=0;for(const v of arr){if(v<x)lo++;else if(v===
 const notaFaixa=x=>x<=0?0:x<.15?x/.15*35:x<.20?35+(x-.15)/.05*20:x<.25?55+(x-.20)/.05*20:Math.min(100,75+(x-.25)/.07*25);
 const notaBtbp=(bt,bp)=>bp==null?notaFaixa(bt):(notaFaixa(bt)+notaFaixa(bp))/2;
 const penalBtbp=n=>n>=55?1:.6+.4*n/55;
+// Gestor que vende na própria loja não entra como consultor (mesmo primeiro e último nome do GVO/gerente da loja)
+const tokNome=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().split(/\s+/).filter(Boolean);
+const mesmoNome=(a,b)=>{const x=tokNome(a),y=tokNome(b);return x.length>0&&y.length>0&&x[0]===y[0]&&x[x.length-1]===y[y.length-1]};
 function qualCons(c){
  if(c._q)return c._q;
  const g=grupoCons(c),G=QG[g];
