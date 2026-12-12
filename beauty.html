@@ -749,6 +749,11 @@ const META_BT=.32,META_BP=.30,PESO_Q={ipb:4,b1:3,btbp:2,pm:1};
 const pctil=(arr,x)=>{let lo=0,eq=0;for(const v of arr){if(v<x)lo++;else if(v===x)eq++}return arr.length?(lo+eq/2)/arr.length*100:50};
 const btbpIdx=m=>(Math.min(1.5,m.bol?(m.bt/m.bol)/META_BT:0)+Math.min(1.5,m.bpe?(m.bp/m.bpe)/META_BP:0))/2;
 const nivelPerf=v=>v<25?'Crítica':v<50?'Abaixo':v<75?'Boa':'Ótima',corPerf=v=>v>=50?'c-ok':v>=25?'c-warn':'c-bad';
+// BT e BP na Performance: nota pela distância da meta fixa (não pelo cluster). Balizas: abaixo de 15% ruim, 15–20% mediano, 25%+ bom, meta = 100.
+// Se a nota de BT/BP ficar abaixo de 55 (~20%), a Performance inteira leva penalidade (até −40% com BT e BP zerados), mesmo com os outros indicadores bons.
+const notaFaixa=x=>x<=0?0:x<.15?x/.15*35:x<.20?35+(x-.15)/.05*20:x<.25?55+(x-.20)/.05*20:Math.min(100,75+(x-.25)/.07*25);
+const notaBtbp=(bt,bp)=>bp==null?notaFaixa(bt):(notaFaixa(bt)+notaFaixa(bp))/2;
+const penalBtbp=n=>n>=55?1:.6+.4*n/55;
 function performance(xs,pleno){
  const G={};xs.filter(x=>x.bol>0).forEach(x=>{(G[x.grupo]=G[x.grupo]||[]).push(x)});
  for(const g in G){const cs=G[g];if(cs.length<3)continue;
@@ -757,8 +762,8 @@ function performance(xs,pleno){
   cs.forEach(x=>{const w=Math.min(1,x.bol/pleno),aj=(k,v)=>w*v+(1-w)*ref[k];
    x._a={ipb:aj('ipb',x.it/x.bol),pm:aj('pm',x.it?x.real/x.it:0),b1:aj('b1',x.b1/x.bol),btbp:aj('btbp',btbpIdx(x))}});
   const V={};for(const k of ['ipb','pm','b1','btbp'])V[k]=cs.map(x=>x._a[k]).sort((a,b)=>a-b);
-  cs.forEach(x=>{const P={ipb:pctil(V.ipb,x._a.ipb),b1:100-pctil(V.b1,x._a.b1),btbp:pctil(V.btbp,x._a.btbp),pm:pctil(V.pm,x._a.pm)};
-   x.perf=(P.ipb*4+P.b1*3+P.btbp*2+P.pm)/10})}
+  cs.forEach(x=>{const P={ipb:pctil(V.ipb,x._a.ipb),b1:100-pctil(V.b1,x._a.b1),btbp:notaBtbp(x.bt/x.bol,x.bpe?x.bp/x.bpe:null),pm:pctil(V.pm,x._a.pm)};
+   x.perf=(P.ipb*4+P.b1*3+P.btbp*2+P.pm)/10*penalBtbp(P.btbp)})}
 }
 // Deixou de ganhar no período (mesmos indicadores da performance, em R$, com os boletos do próprio consultor):
 // IPB e preço médio abaixo do grupo; %B1 acima do grupo (boleto de 1 item que vira 2 com o item de BT do ciclo);

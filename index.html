@@ -2248,12 +2248,17 @@ function calcQualidade(){
 }
 // percentil de x no grupo (empates contam metade)
 function pctil(arr,x){let lo=0,eq=0;for(const v of arr){if(v<x)lo++;else if(v===x)eq++}return arr.length?(lo+eq/2)/arr.length*100:50}
+// BT e BP na Performance: nota pela distância da meta fixa (não pelo cluster). Balizas: abaixo de 15% ruim, 15–20% mediano, 25%+ bom, meta = 100.
+// Se a nota de BT/BP ficar abaixo de 55 (~20%), a Performance inteira leva penalidade (até −40% com BT e BP zerados), mesmo com os outros indicadores bons.
+const notaFaixa=x=>x<=0?0:x<.15?x/.15*35:x<.20?35+(x-.15)/.05*20:x<.25?55+(x-.20)/.05*20:Math.min(100,75+(x-.25)/.07*25);
+const notaBtbp=(bt,bp)=>bp==null?notaFaixa(bt):(notaFaixa(bt)+notaFaixa(bp))/2;
+const penalBtbp=n=>n>=55?1:.6+.4*n/55;
 function qualCons(c){
  if(c._q)return c._q;
  const g=grupoCons(c),G=QG[g];
  if(!G||!c._a||G.cs.length<3)return c._q={ok:false,q:0,emJogo:0,p:{}};
- const a=c._a,P={ipb:pctil(G.v.ipb,a.ipb),b1:100-pctil(G.v.b1,a.b1),btbp:pctil(G.v.btbp,a.btbp),pm:pctil(G.v.pm,a.pm)};
- const q=(P.ipb*PESO_Q.ipb+P.b1*PESO_Q.b1+P.btbp*PESO_Q.btbp+P.pm*PESO_Q.pm)/(PESO_Q.ipb+PESO_Q.b1+PESO_Q.btbp+PESO_Q.pm);
+ const a=c._a,P={ipb:pctil(G.v.ipb,a.ipb),b1:100-pctil(G.v.b1,a.b1),btbp:notaBtbp(c.m.pBT||0,c.m.bpe?(c.m.pBP||0):null),pm:pctil(G.v.pm,a.pm)};
+ const q=(P.ipb*PESO_Q.ipb+P.b1*PESO_Q.b1+P.btbp*PESO_Q.btbp+P.pm*PESO_Q.pm)/(PESO_Q.ipb+PESO_Q.b1+PESO_Q.btbp+PESO_Q.pm)*penalBtbp(P.btbp);
  const m=c.m,r=G.ref,dIpb=m.bolDia*(r.ipb-m.ipb)*r.pm,dPm=m.bolDia*m.ipb*(r.pm-m.pm);
  const eIpb=Math.max(0,dIpb),ePm=Math.max(0,dPm+Math.min(0,dIpb)),pr=(CICLO&&CICLO.precos)||PRECO,bpeDia=m.dias?(m.bpe||0)/m.dias:0;
  const eB1=Math.max(0,m.pb1-r.b1)*m.bolDia*pr.bt,eBT=Math.max(0,F.bt-m.pBT)*m.bolDia*pr.bt,eBP=Math.max(0,F.bp-(m.pBP||0))*bpeDia*pr.bp;
@@ -2329,7 +2334,7 @@ function vCons(ls,cs){
  $('view').innerHTML=`<section class="sec">
   <div class="plan-hd"><div><h2>Consultores${S.pfil?`: ${PERFIS[S.pfil].n}`:''} (${lista.length})</h2><p>${perTxt()} · passe o mouse nos valores para ver a referência</p></div></div>
   <div class="pfil"><button class="pf ${!S.pfil?'on':''}" data-pfil="">${ic('users')}<span>Todos</span><b>${cs.length}</b></button>${Object.entries(PERFIS).filter(([k])=>cnt[k]).map(([k,P])=>`<button class="pf ${P.sev} ${S.pfil===k?'on':''}" data-pfil="${k}">${ic(P.ic)}<span>${P.n}</span><b>${cnt[k]}</b></button>`).join('')}</div>
-  ${tabelaCons(loja,`Consultores de loja (${loja.length})`,'Comparados com o cluster · performance de 0 a 100 (IPB 4, %B1 3, BT + BP 2, preço médio 1) · deixou de realizar = os mesmos indicadores em R$ por dia','users')}
+  ${tabelaCons(loja,`Consultores de loja (${loja.length})`,'Performance de 0 a 100: IPB 4, %B1 3 e preço médio 1 comparados com o cluster; BT + BP 2 pela distância da meta (abaixo de 20% derruba a nota) · deixou de realizar = os mesmos indicadores em R$ por dia','users')}
   ${tabelaCons(dig,`Consultores digitais · WhatsApp (${dig.length})`,'Comparados só entre si','smartphone')}
   ${!loja.length&&!dig.length?'<p class="empty">Nenhum consultor neste filtro.</p>':''}
   ${prio.length?`<div class="plan-hd"><div><h2>Plano de cada consultor</h2></div></div><div class="acts3">${prio.map(consCard).join('')}</div>`:''}
