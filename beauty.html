@@ -143,6 +143,16 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--muted)}
 .bwtop{display:flex;justify-content:flex-start}
 .bwbtn{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:10px 18px;font-weight:800;text-decoration:none;background:var(--primary);color:var(--primary-fg);box-shadow:var(--shadow-card)}
 .bwbtn:hover{filter:brightness(1.06)}
+/* botão piscando que leva ao outro painel (acima dos números) */
+.kpitop{display:flex;justify-content:flex-end;margin:0 0 -4px}
+.pulsebtn{position:relative;display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:9px 18px 9px 14px;font-weight:800;text-decoration:none;background:var(--primary);color:var(--primary-fg);box-shadow:var(--shadow-card);animation:pulsaBtn 1.6s ease-in-out infinite}
+.pulsebtn:hover{filter:brightness(1.08);animation-play-state:paused}
+.pulsebtn .dot{width:9px;height:9px;border-radius:50%;background:currentColor;animation:pulsaDot 1.6s ease-in-out infinite}
+.pulsebtn svg{width:18px;height:18px}
+@keyframes pulsaBtn{0%,100%{box-shadow:0 0 0 0 color-mix(in oklch,var(--primary) 55%,transparent)}60%{box-shadow:0 0 0 10px color-mix(in oklch,var(--primary) 0%,transparent)}}
+@keyframes pulsaDot{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.pulsebtn,.pulsebtn .dot{animation:none}}
+
 </style>
 <style>
 /* Identidade do PULSAR COMERCIAL (mesmas cores do painel do mês), com o layout do acompanhamento */
@@ -348,7 +358,6 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 </header>
 
 <main class="wrap">
-  <div class="bwtop"><a class="bwbtn" href="index.html"><i data-lucide="calendar-days"></i>Painel do mês</a></div>
   <section class="card filter">
     <div class="fld"><label>Visão</label><div class="seg" role="group"><button type="button" data-visao="dia">Dia</button><button type="button" data-visao="mes">Mês</button></div></div>
     <div class="fld" id="gapBox"><label>Meta do dia</label><div class="seg" role="group"><button type="button" data-gap="1">Com GAP</button><button type="button" data-gap="0">Sem GAP</button></div></div>
@@ -364,6 +373,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
   </section>
   <nav class="tabs" id="tabs"></nav>
   <div id="aviso"></div>
+  <div class="kpitop"><a class="pulsebtn" href="index.html" title="Abrir o Painel do mês com o plano de hoje"><span class="dot"></span><i data-lucide="clipboard-list"></i>Plano do dia</a></div>
   <section class="kpis" id="kpis"></section>
   <div class="card pad" id="cardAcum">
     <div><h2 style="font-size:18px" id="tAcum">Receita acumulada × esperado</h2></div>
