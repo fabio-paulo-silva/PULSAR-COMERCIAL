@@ -31,3 +31,9 @@ DOCUMENTACAO.*
 
 # Instruções do projeto para o Claude (têm detalhes de operação): só no computador
 CLAUDE.md
+
+# Scripts de processamento e automação: ficam só neste computador (não vão para o GitHub)
+*.py
+*.bat
+analises/
+apps-script/
