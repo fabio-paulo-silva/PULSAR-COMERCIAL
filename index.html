@@ -466,10 +466,6 @@ td.hp{background:oklch(0.76 0.19 152 / .1)} td.hn{background:oklch(0.58 0.21 22 
 .hgrid span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:oklch(1 0 0 / .65)}
 .hgrid b{font-family:var(--font-display);font-size:20px;font-variant-numeric:tabular-nums}
 .hgrid small{font-size:11px;color:oklch(1 0 0 / .6)}
-.cnota{font-size:12.5px;color:var(--muted-fg);margin:4px 2px 0;line-height:1.5}
-@media (min-width:1024px){.kpis.kc3{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.tciclo th small{display:block;font-weight:500;font-size:10px;opacity:.75}
-.tciclo td.lj{white-space:normal;min-width:90px;max-width:140px;font-size:12px;color:var(--muted-fg)}
 .hnota{font-size:13px;color:oklch(1 0 0 / .8);margin-top:4px}
 
 .kpi .kl{font-size:12px;color:var(--muted-fg);margin-top:8px}
@@ -1228,7 +1224,7 @@ function avaliar(ls){
 }
 
 /* ================= Estado e escopo ================= */
-const S={lojF:'todas',acGest:'',reg:'',praca:'',gvo:'',loja:'',cons:'',tab:'hoje',pfil:'',chart:'dia',acSel:null,foco:null,quad:'',sort:{lojas:['gapR',1],cons:['emJogo',-1],uso:['ult',1],mc:['at',1],cicloL:['ganho',-1],cicloC:['ganho',-1]},usoNome:''};
+const S={lojF:'todas',acGest:'',reg:'',praca:'',gvo:'',loja:'',cons:'',tab:'hoje',pfil:'',chart:'dia',acSel:null,foco:null,quad:'',sort:{lojas:['gapR',1],cons:['emJogo',-1],uso:['ult',1],mc:['at',1]},usoNome:''};
 let FIRED=[];
 const $=id=>document.getElementById(id);
 // Hierarquia dos filtros: Regional -> Praça -> GVO -> Loja -> Consultor
@@ -1281,10 +1277,10 @@ function render(){
     <div><span>BP necessário</span><b>${pct(F.bp)}</b><small>hoje ${pct(a.pBP)} · boletos ≥ R$ 120</small></div>
    </div></div>`;
  if(['entender','ranking'].includes(S.tab))S.tab='hoje';
- const TABS=[['hoje','Hoje · Lojas','zap'],['hojecons','Hoje · Consultor','user-check'],['metacons','Meta · Consultor','target'],['consultores','Consultores','users'],['ciclo','Ações do Ciclo','gift'],['lojas','Lojas','store']];
+ const TABS=[['hoje','Hoje · Lojas','zap'],['hojecons','Hoje · Consultor','user-check'],['metacons','Meta · Consultor','target'],['consultores','Consultores','users'],['lojas','Lojas','store']];
  $('tabs').innerHTML=TABS.map(([id,l,i])=>`<button class="tab ${S.tab===id?'on':''}" data-tab="${id}">${ic(i)}<span>${l}</span></button>`).join('');
  document.querySelectorAll('.hbtn').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
- ({hoje:vHoje,hojecons:vHojeCons,ranking:vRanking,entender:vEntender,lojas:vLojas,consultores:vCons,ciclo:vCiclo,uso:vUso,acoes:vAcoes,metacons:vMetaCons})[S.tab](ls,cs,a);
+ ({hoje:vHoje,hojecons:vHojeCons,ranking:vRanking,entender:vEntender,lojas:vLojas,consultores:vCons,uso:vUso,acoes:vAcoes,metacons:vMetaCons})[S.tab](ls,cs,a);
  if(['hoje','lojas'].includes(S.tab))$('view').insertAdjacentHTML('beforeend',semMetaCard());
  icons();
  // registra o acesso (página do mês, aba e filtro); o uso.js não repete a mesma tela antes de 30 minutos
@@ -1302,7 +1298,7 @@ async function carregarUso(force){
 }
 const dataLocal=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 // Detalhe do uso: telas mais usadas e histórico dos últimos acessos (página, aba e filtro), com filtro por pessoa
-const ABAS_TXT={hoje:'Hoje',hojecons:'Hoje · Consultor',metacons:'Meta · Consultor',consultores:'Consultores',ciclo:'Ações do Ciclo',lojas:'Lojas',entender:'Entender',uso:'Uso',acoes:'Ações dos gestores',ranking:'Ranking'};
+const ABAS_TXT={hoje:'Hoje',hojecons:'Hoje · Consultor',metacons:'Meta · Consultor',consultores:'Consultores',lojas:'Lojas',entender:'Entender',uso:'Uso',acoes:'Ações dos gestores',ranking:'Ranking'};
 function filtroTxt(a){
  const l=a.loja_id&&lojaById(a.loja_id);
  return l?`${l.nome}${a.aba==='lojas'&&!a.gvo?' (loja aberta)':''}`:a.gvo?`GVO ${a.gvo}`:a.praca?`Praça ${a.praca}`:a.regional?a.regional:'Todas as lojas';
@@ -2347,45 +2343,6 @@ function vCons(ls,cs){
   ${tabelaCons(dig,`Consultores digitais · WhatsApp (${dig.length})`,'Comparados só entre si','smartphone')}
   ${!loja.length&&!dig.length?'<p class="empty">Nenhum consultor neste filtro.</p>':''}
   ${prio.length?`<div class="plan-hd"><div><h2>Plano de cada consultor</h2></div></div><div class="acts3">${prio.map(consCard).join('')}</div>`:''}
- </section>`;
- altura15();
-}
-/* ================= Ações do Ciclo: Compre e Leve e sarrafo ================= */
-// Boleto "quase lá" = até R$ 20 abaixo da faixa, sem a alavanca e fora do Clique e Retire (compra online não mede o consultor).
-// Dinheiro na mesa = cada boleto quase lá + 1 item de R$ 25 (valor médio de um item de complemento).
-const FAIXAS_Q=[['q250','R$ 250','Compre e Leve'],['q300','R$ 300','Compre e Leve'],['q350','R$ 350','Compre e Leve'],['q400','R$ 400','Sarrafo'],['q650','R$ 650','Sarrafo']],ITEM_Q=25;
-function cicloRow(o){
- const dias=selArr(),ql=o.ql,sq=k=>ql&&ql[k]?sum(dias.map(d=>ql[k][d-1]||0)):0;
- const bol=sum(dias.map(d=>(o.bol||[])[d-1]||0)),n=FAIXAS_Q.map(([k])=>sq(k)),q=sum(n),gq=sq('gq');
- return{bol,n,q,gq,falta:q?gq/q:null,p:n.map(x=>bol?x/bol:0),pq:bol?q/bol:0,ganho:q*ITEM_Q};
-}
-function tabelaCiclo(tbl,rows0,cols){
- if(!rows0.length)return '<p class="empty">Nenhum registro neste filtro.</p>';
- const get=(x,k)=>k==='nome'?x.nome:k==='loja'?x.loja:k[0]==='f'?x.r.p[+k.slice(1)]:x.r[k]??-1;
- const rows=[...rows0].sort(sorter(tbl,get));
- const T=FAIXAS_Q.map((_,i)=>sum(rows0.map(x=>x.r.n[i]))),TB=sum(rows0.map(x=>x.r.bol)),TQ=sum(T),TG=sum(rows0.map(x=>x.r.gq));
- const cel=(p,n)=>`<td class="r tnum"><b class="${p>=.04?'c-bad':p>=.02?'c-warn':''}" title="${fx(n)} boletos">${n?pct(p,1):'—'}</b></td>`;
- return `<div class="tw tall t15"><table class="tcons tciclo"><thead><tr>${cols.map(([k,l])=>sortTh(tbl,k,l)).join('')}${FAIXAS_Q.map(([,f,t],i)=>sortTh(tbl,'f'+i,`${f}<small>${t}</small>`,'r')).join('')}${sortTh(tbl,'pq','Total quase lá','r')}${sortTh(tbl,'falta','Falta em média','r')}${sortTh(tbl,'ganho',`Na mesa <small>+1 item de ${brl(ITEM_Q)}</small>`,'r')}</tr></thead><tbody>
- ${rows.map(x=>`<tr><td><p class="nm">${esc(x.nome)}</p>${x.sub?`<p class="sub">${esc(x.sub)}</p>`:''}</td>${cols.length>1?`<td class="lj">${esc(x.loja)}</td>`:''}${x.r.p.map((p,i)=>cel(p,x.r.n[i])).join('')}
-  <td class="r tnum"><b title="${fx(x.r.q)} de ${fx(x.r.bol)} boletos">${pct(x.r.pq,1)}</b></td><td class="r tnum">${x.r.falta==null?'<span class="mf">—</span>':brl(x.r.falta,2)}</td><td class="r tnum"><b class="${x.r.ganho?'c-ok':''}">${x.r.ganho?brl(x.r.ganho):'—'}</b></td></tr>`).join('')}
- </tbody><tfoot><tr><td><p class="nm">Total · ${rows0.length}</p></td>${cols.length>1?'<td></td>':''}${T.map(n=>`<td class="r tnum"><b title="${fx(n)} boletos">${pct(TB?n/TB:0,1)}</b></td>`).join('')}
-  <td class="r tnum"><b>${pct(TB?TQ/TB:0,1)}</b></td><td class="r tnum"><b>${TQ?brl(TG/TQ,2):'—'}</b></td><td class="r tnum"><b class="c-ok">${kbrl(TQ*ITEM_Q)}</b></td></tr></tfoot></table></div>`;
-}
-function vCiclo(ls,cs){
- const L=ls.map(l=>({nome:l.nome,sub:l.gestor?`GVO ${l.gestor}`:'',r:cicloRow(l)})).filter(x=>x.r.bol>0);
- const C=cs.filter(c=>!c.digital).map(c=>{const l=lojaById(c.loja);return{nome:c.nome,loja:l?l.nome:'',r:cicloRow(c)}}).filter(x=>x.r.bol>0);
- const TB=sum(L.map(x=>x.r.bol)),TQ=sum(L.map(x=>x.r.q)),TG=sum(L.map(x=>x.r.gq)),nd=selArr().length||1;
- const Tf=FAIXAS_Q.map((_,i)=>sum(L.map(x=>x.r.n[i])));
- $('view').innerHTML=`<section class="sec">
-  <div class="plan-hd"><div><h2>Performance Ações do Ciclo</h2><p>${perTxt()} · boletos que ficaram a até R$ 20 de uma faixa do Compre e Leve ou do sarrafo sem usar a alavanca (Clique e Retire fora)</p></div></div>
-  <div class="kpis kc3">
-   <div class="card kpi"><p class="lbl">Boletos quase lá</p><p class="val c-bad">${pct(TB?TQ/TB:0,1)}</p><div class="ft"><p>${fx(TQ)} de ${fx(TB)} boletos · C&amp;L ${fx(Tf[0]+Tf[1]+Tf[2])} · sarrafo ${fx(Tf[3]+Tf[4])}</p></div></div>
-   <div class="card kpi"><p class="lbl">Falta em média para a faixa</p><p class="val">${TQ?brl(TG/TQ,2):'—'}</p><div class="ft"><p>um item de ${brl(ITEM_Q)} resolve</p></div></div>
-   <div class="card kpi"><p class="lbl">Dinheiro na mesa</p><p class="val c-ok">${kbrl(TQ*ITEM_Q)}</p><div class="ft"><p>${kbrl(TQ*ITEM_Q/nd)} por dia · +1 item de ${brl(ITEM_Q)} em cada boleto quase lá</p></div></div>
-  </div>
-  <div class="card"><div class="card-hd"><div><h2>Lojas (${L.length})</h2><p>% dos boletos da loja em cada faixa quase lá</p></div><span class="icchip t-accent">${ic('store')}</span></div>${tabelaCiclo('cicloL',L,[['nome','Loja']])}</div>
-  <div class="card"><div class="card-hd"><div><h2>Consultores de loja (${C.length})</h2><p>% dos boletos do consultor em cada faixa quase lá</p></div><span class="icchip t-accent">${ic('users')}</span></div>${tabelaCiclo('cicloC',C,[['nome','Consultor'],['loja','Loja']])}</div>
-  <p class="cnota">Faixas: Compre e Leve R$ 230–249, 280–299 e 330–349 (sem brinde aplicado); sarrafo R$ 380–399 e 630–649. Pela receita líquida do cupom. No sarrafo o cliente ganha R$ 20 / R$ 40 de desconto ao passar da faixa, então o ganho líquido ali é menor que R$ 25. Em dezembro nenhuma venda tem a tag do sarrafo registrada.</p>
  </section>`;
  altura15();
 }
