@@ -663,13 +663,13 @@ dialog .hd h3{font-size:18px}
 .bwbtn{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:10px 18px;font-weight:800;text-decoration:none;background:var(--primary);color:var(--primary-fg);box-shadow:var(--shadow-card)}
 .bwbtn:hover{filter:brightness(1.06)}
 /* botão piscando que leva ao outro painel (acima dos números) */
-.kpitop{display:flex;justify-content:flex-end;margin:0 0 -4px}
-.pulsebtn{position:relative;display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:9px 18px 9px 14px;font-weight:800;text-decoration:none;background:var(--primary);color:var(--primary-fg);box-shadow:var(--shadow-card);animation:pulsaBtn 1.6s ease-in-out infinite}
+.kpitop{display:flex;justify-content:flex-start;margin:0 0 -4px}
+.pulsebtn{position:relative;display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:11px 22px 11px 16px;font-size:15.5px;font-weight:800;letter-spacing:.01em;text-decoration:none;background:var(--primary);color:var(--primary-fg);box-shadow:var(--shadow-card);animation:pulsaBtn 1.6s ease-in-out infinite}
 .pulsebtn:hover{filter:brightness(1.08);animation-play-state:paused}
-.pulsebtn .dot{width:9px;height:9px;border-radius:50%;background:currentColor;animation:pulsaDot 1.6s ease-in-out infinite}
-.pulsebtn svg{width:18px;height:18px}
-@keyframes pulsaBtn{0%,100%{box-shadow:0 0 0 0 color-mix(in oklch,var(--primary) 55%,transparent)}60%{box-shadow:0 0 0 10px color-mix(in oklch,var(--primary) 0%,transparent)}}
-@keyframes pulsaDot{0%,100%{opacity:1}50%{opacity:.25}}
+.pulsebtn .dot{width:11px;height:11px;border-radius:50%;background:#e5252a;box-shadow:0 0 0 0 rgba(229,37,42,.7);animation:pulsaDot 1.6s ease-in-out infinite}
+.pulsebtn svg{width:19px;height:19px}
+@keyframes pulsaBtn{0%,100%{box-shadow:0 0 0 0 color-mix(in oklch,var(--primary) 65%,transparent);transform:scale(1)}30%{transform:scale(1.04)}60%{box-shadow:0 0 0 14px color-mix(in oklch,var(--primary) 0%,transparent);transform:scale(1)}}
+@keyframes pulsaDot{0%,100%{opacity:1;transform:scale(1);box-shadow:0 0 0 0 rgba(229,37,42,.7)}30%{transform:scale(1.25)}60%{opacity:.35;transform:scale(1);box-shadow:0 0 0 7px rgba(229,37,42,0)}}
 @media (prefers-reduced-motion:reduce){.pulsebtn,.pulsebtn .dot{animation:none}}
 
 </style>
@@ -1276,8 +1276,8 @@ function render(){
     <div><span>BT necessário</span><b>${pct(F.bt)}</b><small>hoje ${pct(a.pBT)}</small></div>
     <div><span>BP necessário</span><b>${pct(F.bp)}</b><small>hoje ${pct(a.pBP)} · boletos ≥ R$ 120</small></div>
    </div></div>`;
- if(['entender','ranking'].includes(S.tab))S.tab='hoje';
- const TABS=[['hoje','Hoje · Lojas','zap'],['hojecons','Hoje · Consultor','user-check'],['metacons','Meta · Consultor','target'],['consultores','Consultores','users'],['lojas','Lojas','store']];
+ if(['entender','ranking','metacons'].includes(S.tab))S.tab='hoje';
+ const TABS=[['hoje','Hoje · Lojas','zap'],['hojecons','Hoje · Consultor','user-check'],['consultores','Consultores','users'],['lojas','Lojas','store']];
  $('tabs').innerHTML=TABS.map(([id,l,i])=>`<button class="tab ${S.tab===id?'on':''}" data-tab="${id}">${ic(i)}<span>${l}</span></button>`).join('');
  document.querySelectorAll('.hbtn').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
  ({hoje:vHoje,hojecons:vHojeCons,ranking:vRanking,entender:vEntender,lojas:vLojas,consultores:vCons,uso:vUso,acoes:vAcoes,metacons:vMetaCons})[S.tab](ls,cs,a);
