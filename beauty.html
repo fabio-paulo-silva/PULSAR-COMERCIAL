@@ -369,6 +369,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
     <div class="fld"><label for="fGcv">Gerente de canal</label><select id="fGcv"></select></div>
     <div class="fld"><label for="fGvo">GVO</label><select id="fGvo"></select></div>
     <div class="fld"><label for="fLoja">Loja / ER</label><select id="fLoja"></select></div>
+    <div class="fld" id="consBox" hidden><label for="fCons">Consultor</label><select id="fCons"></select></div>
     <button class="btn" type="button" id="fLimpar"><i data-lucide="rotate-ccw"></i>Limpar</button>
   </section>
   <nav class="tabs" id="tabs"></nav>
@@ -433,7 +434,7 @@ function aplicarDesafio(){const f=fatorMeta();for(const c of ['varejo','vd','hub
  if(S.gap&&S.visao!=='mes')for(const c of ['varejo','vd']){const g={};B[c].lojas.forEach(l=>{(g[l.id]=g[l.id]||[]).push(l)});
   for(const ls of Object.values(g)){ls.sort((a,b)=>a.dia<b.dia?-1:1);const mg=metaComGap(ls.map(l=>[l.dia,l.meta,l.real]));ls.forEach(l=>{l.meta=mg[l.dia]})}}
  document.querySelectorAll('[data-gap]').forEach(b=>b.classList.toggle('on',(b.dataset.gap==='1')===S.gap));$('gapBox').hidden=S.visao==='mes';$('hDesafio').hidden=!NIVEL_META;$('hDesafioTxt').textContent=NIVEIS_META[NIVEL_META].t;$('fMeta').value=String(NIVEL_META)}
-let B=null;const S={quadC:'',gap:true,sel:new Set(),multi:false,mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',rk:'gvo',ord:{}};
+let B=null;const S={quadC:'',gap:true,sel:new Set(),multi:false,mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',cons:'',rk:'gvo',ord:{}};
 
 // Indicadores: atingimento (<85% x vermelho, 85–99% amarelo, 100%+ verde) e comparação com a média do cluster
 const SINAL={ok:'<span class="sx ok" title="%T">'+ic('check')+'</span>',warn:'<span class="sx warn" title="%T">'+ic('minus')+'</span>',bad:'<span class="sx bad" title="%T">'+ic('x')+'</span>'};
@@ -550,6 +551,12 @@ function fillFiltros(){
  opt('fGvo',todas.filter(ok).map(l=>l.gvo),'Todos',S.gvo);
  const ls={};for(const c of ['varejo','vd'])B[c].lojas.forEach(l=>{if(ok(l)&&(!S.gvo||l.gvo===S.gvo))ls[l.id]=`${l.nome} (${l.id})${c==='vd'?' · VD':''}`});
  $('fLoja').innerHTML='<option value="">Todas</option>'+Object.entries(ls).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([i,t])=>`<option value="${esc(i)}" ${i===S.loja?'selected':''}>${esc(t)}</option>`).join('');
+ // Consultor (só na aba Consultores): consultores das lojas do filtro, sem o gestor que vende na própria loja
+ const C=B.consultores,lj={};B.varejo.lojas.forEach(l=>{if(!lj[l.id])lj[l.id]=l});
+ const cs=C&&C.info?Object.entries(C.info).filter(([,inf])=>{const l=lj[inf[1]];return l&&ok(l)&&(!S.gvo||l.gvo===S.gvo)&&(!S.loja||l.id===S.loja)&&!mesmoNome(inf[0],l.gvo)&&!mesmoNome(inf[0],l.gcv)})
+  .map(([id,inf])=>[id,`${inf[0]} · ${lj[inf[1]].nome}`]).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')):[];
+ if(S.cons&&!cs.some(([i])=>i===S.cons))S.cons='';
+ $('fCons').innerHTML='<option value="">Todos</option>'+cs.map(([i,t])=>`<option value="${esc(i)}" ${i===S.cons?'selected':''}>${esc(t)}</option>`).join('');
 }
 
 function kpis(a,ls){
@@ -818,7 +825,7 @@ function tabelaCons(){
  }
  const todos=Object.values(g).filter(x=>x.meta>0||x.real>0);GAPC=null;
  performance(todos,M_||!umDia()?Math.min(100,10*S.sel.size):10);   // percentil contra a rede toda (mesmo cluster), antes dos filtros
- const filtro=S.reg||S.praca||S.gcv||S.gvo||S.loja;let rows=todos.filter(x=>!filtro||(x.l&&passa(x.l)));
+ const filtro=S.reg||S.praca||S.gcv||S.gvo||S.loja;let rows=todos.filter(x=>(!filtro||(x.l&&passa(x.l)))&&(!S.cons||x.id===S.cons));
  rows.forEach(x=>{const d=deixouGanhar(x);x.dg=d?d.v:null;x.alav=d?d.alav:[]});
  const vs=rows.filter(x=>x.perf!=null&&x.dg!=null).map(x=>x.dg).sort((a,b)=>a-b),nv=vs.length,med=nv?(nv%2?vs[(nv-1)/2]:(vs[nv/2-1]+vs[nv/2])/2):0;
  rows.forEach(x=>{x.quad=x.perf!=null&&x.dg!=null?(x.perf>=50?(x.dg>med?'aj':'rc'):(x.dg>med?'p1':'ac')):null});
@@ -907,6 +914,7 @@ function render(){
  $('aviso').innerHTML=!ls.length?'<div class="aviso">Sem meta para este filtro.</div>':'';
  kpis(a,ls);
  $('tabelas').innerHTML=S.canal==='cons'?tabelaCons():S.canal==='vddet'?detalheVD(ls):S.canal==='ranking'?tabelaRanking(ls):S.canal==='hub'?tabelaHub(ls):(S.canal!=='vd'?tabelaVarejo(ls):'')+(S.canal!=='varejo'?tabelaVD(ls):'');
+ $('consBox').hidden=S.canal!=='cons';
  $('cardCurva').hidden=$('cardAcum').hidden=S.canal==='ranking'||S.canal==='vddet'||S.canal==='cons';
  $('cardHoraMes').hidden=$('cardCurva').hidden||S.visao!=='mes';
  if(!$('cardHoraMes').hidden)graficoHoraMes();
@@ -946,13 +954,14 @@ $('fDias').addEventListener('click',e=>{
  else if(S.multi){const n=new Set(S.sel);if(n.has(d)){if(n.size>1)n.delete(d)}else n.add(d);escolher([...n])}
  else escolher(S.visao==='mes'?diasAte(d):[d]);
  fillFiltros();render()});
-$('fReg').addEventListener('change',e=>{S.reg=e.target.value;S.praca=S.gcv=S.gvo=S.loja='';fillFiltros();render()});
-$('fPraca').addEventListener('change',e=>{S.praca=e.target.value;S.gcv=S.gvo=S.loja='';fillFiltros();render()});
-$('fGcv').addEventListener('change',e=>{S.gcv=e.target.value;S.gvo=S.loja='';fillFiltros();render()});
-$('fLoja').addEventListener('change',e=>{S.loja=e.target.value;render()});
+$('fReg').addEventListener('change',e=>{S.reg=e.target.value;S.praca=S.gcv=S.gvo=S.loja=S.cons='';fillFiltros();render()});
+$('fPraca').addEventListener('change',e=>{S.praca=e.target.value;S.gcv=S.gvo=S.loja=S.cons='';fillFiltros();render()});
+$('fGcv').addEventListener('change',e=>{S.gcv=e.target.value;S.gvo=S.loja=S.cons='';fillFiltros();render()});
+$('fLoja').addEventListener('change',e=>{S.loja=e.target.value;fillFiltros();render()});
+$('fCons').addEventListener('change',e=>{S.cons=e.target.value;render()});
 $('fMeta').addEventListener('change',e=>{NIVEL_META=+e.target.value||0;try{localStorage.setItem(KEY_DESAFIO,String(NIVEL_META))}catch(x){}aplicarDesafio();render()});
-$('fGvo').addEventListener('change',e=>{S.gvo=e.target.value;S.loja='';fillFiltros();render()});
-$('fLimpar').addEventListener('click',()=>{S.reg=S.praca=S.gcv=S.gvo=S.loja='';fillFiltros();render()});
+$('fGvo').addEventListener('change',e=>{S.gvo=e.target.value;S.loja=S.cons='';fillFiltros();render()});
+$('fLimpar').addEventListener('click',()=>{S.reg=S.praca=S.gcv=S.gvo=S.loja=S.cons='';fillFiltros();render()});
 
 // Um arquivo por mês (data/dia_AAAA-MM.json) e a lista em data/dia_meses.json; sem a lista, o mês atual (data/dia.json)
 const MESES_PT=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
