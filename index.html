@@ -1276,8 +1276,8 @@ function render(){
     <div><span>BT necessário</span><b>${pct(F.bt)}</b><small>hoje ${pct(a.pBT)}</small></div>
     <div><span>BP necessário</span><b>${pct(F.bp)}</b><small>hoje ${pct(a.pBP)} · boletos ≥ R$ 120</small></div>
    </div></div>`;
- if(['entender','ranking','metacons'].includes(S.tab))S.tab='hoje';
- const TABS=[['hoje','Hoje · Lojas','zap'],['hojecons','Hoje · Consultor','user-check'],['consultores','Consultores','users'],['lojas','Lojas','store']];
+ if(['ranking','metacons'].includes(S.tab))S.tab='hoje';
+ const TABS=[['hoje','Hoje · Lojas','zap'],['hojecons','Hoje · Consultor','user-check'],['consultores','Consultores','users'],['lojas','Lojas','store'],['entender','Entender','book-open']];
  $('tabs').innerHTML=TABS.map(([id,l,i])=>`<button class="tab ${S.tab===id?'on':''}" data-tab="${id}">${ic(i)}<span>${l}</span></button>`).join('');
  document.querySelectorAll('.hbtn').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
  ({hoje:vHoje,hojecons:vHojeCons,ranking:vRanking,entender:vEntender,lojas:vLojas,consultores:vCons,uso:vUso,acoes:vAcoes,metacons:vMetaCons})[S.tab](ls,cs,a);
