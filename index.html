@@ -1726,7 +1726,6 @@ function decCard(d,n){
   <p class="head">Vender ${kbrl(m.hoje)} ${ehPassado()||ehFuturo()?'em '+dd(REF):'hoje'}</p>
   ${ehPassado()?(r=>`<p class="real">Fez <b class="${r>=m.hoje?'c-ok':'c-bad'}">${kbrl(r)}</b> no dia · ${pct(m.hoje?r/m.hoje:0)} do objetivo</p>`)(realDia([l])):''}
   ${garantirHTML(d)}
-  ${cm.html}
   <p class="resp">${ic('user-check')}<span>Responsável: gerente da loja · conferir às 14h e às 18h${d.ref==='aa'?` · <b class="c-bad">abaixo de ${AAtxt()}</b>`:''}</span></p>
   <details><summary>${ic('chevron-right')}Por quê</summary><div>
    <p class="evid">Nos últimos 7 dias a loja fez <b>${pct(d.rr)}</b> da meta do dia: sem mudar nada, vende ≈ <b>${kbrl(d.esp)}</b> hoje${d.ref==='aa'?`, abaixo dos ${kbrl(l.aa.rec[TODAY-1])} de ${dd(TODAY)}/${String(ANO-1).slice(2)}`:''}.</p>
@@ -2214,7 +2213,6 @@ function consCard(c){
   <div class="hd"><div class="l"><span class="sev ${P.sev}">${ic(P.ic)}${P.n}</span>${c.digital?`<span class="tag">${ic('smartphone')} Digital</span>`:''}</div><div class="imp">${qualCons(c).ok?`<b>${kbrl(qualCons(c).emJogo)}</b><small>deixou de realizar por dia · performance ${fx(qualCons(c).q)}</small>`:`<b>${pct(p.idx)}</b><small>${c.digital?'dos digitais':'do time'}</small>`}</div></div>
   <h3>${ic('user-round')}${esc(c.nome)} <span class="mf" style="font-family:var(--font-sans);font-size:13px;font-weight:600">· ${c.digital?`WhatsApp · ${c.lojas.length} loja${c.lojas.length>1?'s':''}`:esc(l.nome)}</span></h3>
   ${p.k==='ausente'?`<p class="evid">Sem cupom nos últimos 3 dias em que a loja vendeu. ${m.dias} dias com venda no mês.</p>`:`<div class="dchips">${drvChip('Boletos/dia',fx(m.bolDia,1),fx(p.t.bolDia,1),p.iBol,p.lim,'receipt',p.tl)}${drvChip('IPB',fx(m.ipb,2),fx(p.t.ipb,2),p.iIpb,p.lim,'shopping-bag',p.tl)}${drvChip('Preço médio',brl(m.pm,2),brl(p.t.pm,2),p.iPm,p.lim,'tag',p.tl)}</div>${btbpLinha(m,p.t.pb1,p.tl)}`}
-  ${c.digital&&p.k==='atende'?`<div class="do">${ic('smartphone')}<div><b>Carteira no WhatsApp</b><span>30 conversas por dia com a oferta do dia, o saldo de cashback e os kits do ciclo; retomar quem não respondeu na semana.</span></div></div>`:acaoBloco(p.k,{tipo:P.acao,acao:P.acao,detalhe:P.passos(c,p)[0]},'')}
   ${alvo?`<div class="goal">${ic('flag')}<span>Alvo: ${alvo}${ganho>0?` · vale <b>+${kbrl(ganho)} por dia</b>`:''}</span></div>`:''}
   <p class="sub" style="font-size:12px">Receita/dia ${pct(p.idx)} ${c.digital?'dos digitais':'do time'}</p>
   <div class="ft"><span class="mf" style="font-size:12px">${ua?`Última ação ${dd(ua.dia)}`:''}</span>
