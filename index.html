@@ -733,7 +733,7 @@ dialog .hd h3{font-size:18px}
     <div class="fld"><label for="dLoja">Loja</label><select id="dLoja"></select></div>
     <div class="fld"><label for="dTipo">Tipo de ação</label><select id="dTipo"></select></div>
     <div class="fld"><label for="dCons">Consultor</label><select id="dCons"></select></div>
-    <div class="fld full"><label for="dDesc">O que foi feito</label><textarea id="dDesc" placeholder="Descreva com suas palavras o que foi feito: com quem, quando e qual foi o combinado"></textarea></div>
+    <div class="fld full"><label for="dDesc">O que será feito</label><textarea id="dDesc" required minlength="10" placeholder="Descreva com suas palavras o que será feito: com quem, quando e qual é o combinado"></textarea><small id="dDescErr" class="c-bad" hidden>Descreva o que será feito (pelo menos 10 caracteres).</small></div>
     <div class="full" style="display:flex;justify-content:flex-end;gap:8px"><button class="btn ghost" type="button" id="dlgCancel">Cancelar</button><button class="btn" type="submit"><i data-lucide="check"></i>Registrar ação</button></div>
   </form>
 </dialog>
@@ -1413,7 +1413,7 @@ function vAcoes(ls){
    <td class="mf" style="font-size:12px">${r.tipos.map(([t,n])=>`${esc(t)} (${n})`).join(' · ')||'—'}</td></tr>`).join('')}
   </tbody></table></div></div>
   ${sel?`<div class="card"><div class="card-hd"><div><h2>Ações de ${esc(sel.nome)}</h2><p>${sel.n} ação${sel.n===1?'':'ões'} em ${MESES[MES]} · <button class="lk" data-acgest="${esc(sel.nome)}">fechar</button></p></div></div>
-   <div class="tw"><table><thead><tr><th>Dia</th><th>Loja</th><th>Ação</th><th>O que foi feito</th><th>Resultado</th></tr></thead><tbody>
+   <div class="tw"><table><thead><tr><th>Dia</th><th>Loja</th><th>Ação</th><th>O que será feito</th><th>Resultado</th></tr></thead><tbody>
    ${[...sel.ac].sort((a,b)=>b.dia-a.dia||b.id-a.id).map(x=>{const l=lojaById(x.loja);return `<tr class="click" data-foco="${esc(x.loja)}"><td class="tnum"><span class="dchip">${dd(x.dia)}</span></td><td><p class="nm">${esc(l?l.nome:x.loja)}</p>${x.cons?`<p class="sub">${esc(consById(x.cons)?.nome||'')}</p>`:''}</td>
     <td>${ic(TIPOS[x.tipo]||'circle-dot')} ${esc(x.tipo)}</td><td style="white-space:normal;min-width:220px;font-size:13px">${esc(x.desc||'—')}</td><td>${pil(res(x))}</td></tr>`}).join('')||'<tr><td colspan="5" class="mf">Nenhuma ação registrada no mês.</td></tr>'}
    </tbody></table></div></div>`:''}
@@ -2357,7 +2357,7 @@ function abrir(t,lojaId,consId){
  $('dLoja').innerHTML=ls.map(l=>`<option value="${l.id}">${esc(l.nome)}</option>`).join('');$('dLoja').value=lid||ls[0].id;
  fillCons(lid,consId||'');
  $('dTipo').value=t?(t.acao||GT[t.g].acao):'Push do time';
- $('dDia').min=isoDia(1);$('dDia').max=isoDia(DAYS);$('dDia').value=isoDia(Math.min(LASTR+1,DAYS));$('dDesc').value='';
+ $('dDia').min=isoDia(1);$('dDia').max=isoDia(DAYS);$('dDia').value=isoDia(Math.min(LASTR+1,DAYS));$('dDesc').value='';$('dDescErr').hidden=true;
  $('dCtx').innerHTML=t?`<b>Gatilho:</b> ${GT[t.g].nome} · ${esc(t.loja.nome)}<br><b>Meta da ação:</b> ${t.meta}`:'Ação avulsa, sem gatilho associado.';
  try{const u=window.PulsarUso&&PulsarUso.usuario();$('dAutor').value=(u&&u.nome)||$('dAutor').value||localStorage.getItem(KEY_AUTOR)||''}catch(e){}
  $('dlg').showModal();icons();
@@ -2365,12 +2365,14 @@ function abrir(t,lojaId,consId){
 function fillCons(lid,v){const cs=cons.filter(c=>c.loja===lid&&c.m.dias>0).sort((a,b)=>a.nome.localeCompare(b.nome));$('dCons').innerHTML='<option value="">Loja inteira</option>'+cs.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('');$('dCons').value=v||''}
 $('dTipo').innerHTML=Object.keys(TIPOS).map(t=>`<option>${t}</option>`).join('');
 $('dLoja').addEventListener('change',e=>fillCons(e.target.value,''));
+$('dDesc').addEventListener('input',()=>{$('dDescErr').hidden=true});
 $('dlgX').onclick=$('dlgCancel').onclick=()=>$('dlg').close();
 $('fAcao').addEventListener('submit',e=>{
  e.preventDefault();
  const v=$('dDia').value;if(!v||v.slice(0,7)!==`${ANO}-${pad(MES+1)}`)return;
  const loja=$('dLoja').value;if(!loja){$('dLoja').focus();return}
  const autor=$('dAutor').value.trim();if(!autor){$('dAutor').focus();return}
+ const desc=$('dDesc').value.trim();if(desc.length<10){$('dDescErr').hidden=false;$('dDesc').focus();return}
  try{localStorage.setItem(KEY_AUTOR,autor)}catch(e){}
  registrar({id:Date.now(),autor,mes:v.slice(0,7),dia:+v.slice(8,10),loja,cons:$('dCons').value,tipo:$('dTipo').value,gat:CTX&&CTX.loja.id===loja?CTX.g:'',desc:$('dDesc').value.trim()});
  $('dlg').close();render();toast(PLANILHA.url?'Ação registrada e enviada para a planilha':'Ação registrada neste navegador');
