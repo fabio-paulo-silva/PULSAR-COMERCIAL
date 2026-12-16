@@ -270,6 +270,15 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 .gauge .gde{margin-top:14px;font-size:13px;color:var(--muted-fg);font-weight:600}
 .gauge .gde b{color:var(--foreground)}
 .bns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.kpi.bn.side{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;padding:18px 20px}
+.kpi.bn.side{flex-direction:row;align-content:center}
+.kpi.bn.side>div:first-child{flex:none;margin-right:auto;text-align:left}
+.kpi.bn.side .val{font-size:clamp(22px,2.2vw,30px);white-space:nowrap}
+.kpi.bn.side .sdl{margin-left:auto}
+.sdl{display:flex;flex-direction:column;gap:2px;font-size:12px;min-width:0}
+.sdl p{display:grid;grid-template-columns:auto auto auto;justify-content:end;align-items:baseline;gap:8px;white-space:nowrap}
+.sdl span{color:var(--muted-fg);font-weight:600}.sdl b{font-variant-numeric:tabular-nums;font-weight:800;color:var(--foreground)}
+.sdl em{font-style:normal;font-weight:800;min-width:38px;text-align:right}.sdl p.c-ok em{color:var(--success-ink)}.sdl p.c-bad em{color:var(--destructive)}.sdl p.c-ok b{color:var(--success-ink)}.sdl p.c-bad b{color:var(--destructive)}
 .kpi.bn{justify-content:center;gap:10px;padding:22px 24px}
 .kpi.bn .val{font-size:clamp(24px,2.8vw,36px)}
 .kpi.bn .val.gap.up{color:var(--success-ink)} .kpi.bn .val.gap.dn{color:var(--destructive)}
@@ -617,16 +626,19 @@ function kpis(a,ls){
   <div class="card gauge">${gauge}<div class="gtx"><p class="gpc">${a.meta>0?pct(a.at,1):'—'}</p><p class="glb">da meta</p></div>
    <p class="gde">deveria estar <b>${a.meta>0?pct(a.f):'—'}</b></p></div>
   <div class="bns">
-   ${big('Realizado',kbrl(a.real)+(a.cres!=null?`<span class="cres ${a.cres>=0?'c-ok':'c-bad'}">${a.cres>=0?'+':'−'}${fx(Math.abs(a.cres)*100)}% vs ${(+S.dia.slice(0,4))-1}</span>`:''))}
-   ${big((mes?'Meta do mês':umDia()?'Meta do dia':`Meta dos ${S.sel.size} dias`)+(S.gap&&!mes?' com GAP':''),a.meta>0?kbrl(a.meta):'sem meta')}
+   ${(()=>{const m=metasQtdTicket(ls,a),v=ativacoesDia(ls),R=[],M=[];
+    if(m){const vd=m.c==='vd',nq=vd?'Pedidos':'Boletos',nt=vd?'Ped. médio':'Boleto médio',aq=m.qEsp?m.qR/m.qEsp:0,at=m.tk&&m.qR?m.tkR/m.tk:0;
+     R.push(`<p class="${aq>=1?'c-ok':'c-bad'}" title="${fx(m.qR)} de ${fx(m.qEsp)} esperados até agora"><span>${nq}</span><b>${fx(m.qR)}</b><em>${pct(aq,0)}</em></p>`);
+     R.push(m.qR?`<p class="${at>=1?'c-ok':'c-bad'}"><span>${nt}</span><b>${brl(m.tkR,2)}</b><em>${pct(at,0)}</em></p>`:`<p><span>${nt}</span><b>—</b></p>`);
+     M.push(`<p title="${m.falta>1?`meta acima do melhor dia do mês em ${kbrl(m.falta)}`:''}"><span>${nq}</span><b>${fx(m.q)}</b></p>`,`<p><span>${nt}</span><b>${brl(m.tk,2)}</b></p>`)}
+    if(v){const av=v.esp?v.real/v.esp:0;R.push(`<p class="${av>=1?'c-ok':'c-bad'}" title="${fx(v.real)} de ${fx(v.esp)} esperados até agora"><span>Ativações</span><b>${fx(v.real)}</b><em>${pct(av,0)}</em></p>`);M.push(`<p><span>Ativações</span><b>${fx(v.meta)}</b></p>`)}
+    const side=x=>x.length?`<div class="sdl">${x.join('')}</div>`:'';
+    const real=kbrl(a.real)+(a.cres!=null?`<span class="cres ${a.cres>=0?'c-ok':'c-bad'}">${a.cres>=0?'+':'−'}${fx(Math.abs(a.cres)*100)}% vs ${(+S.dia.slice(0,4))-1}</span>`:'');
+    const tm=(mes?'Meta do mês':umDia()?'Meta do dia':`Meta dos ${S.sel.size} dias`)+(S.gap&&!mes?' com GAP':'');
+    return `<div class="card kpi bn ${R.length?'side':''}"><div><p class="lbl">Realizado</p><p class="val">${real}</p></div>${side(R)}</div>
+     <div class="card kpi bn ${M.length?'side':''}"><div><p class="lbl">${tm}</p><p class="val">${a.meta>0?kbrl(a.meta):'sem meta'}</p></div>${side(M)}</div>`})()}
    ${big('GAP',a.meta>0?`${g>=0?'+':'−'}${kbrl(Math.abs(g))}`:'—',a.meta>0?`gap ${g>=0?'up':'dn'}`:'')}
    ${big(mes?'Projeção do mês':umDia()?'Projeção de fechamento':'Projeção dos dias',a.proj==null?'—':kbrl(a.proj),a.proj==null||!(a.meta>0)?'':'c-'+tom(a.projM/a.meta))}
-   ${(()=>{const m=metasQtdTicket(ls,a);if(!m)return '';const v=m.c==='vd',nq=v?'Pedidos':'Boletos',nt=v?'Pedido médio':'Boleto médio',parcial=m.fr<.999;
-    const okQ=m.qR>=m.qEsp,okT=m.tkR>=m.tk;
-    return `<div class="card kpi bn"><p class="lbl">${nq} · meta ${fx(m.q)}</p><p class="val ${okQ?'c-ok':'c-bad'}">${fx(m.qR)}</p><p class="kl">${parcial?`deveria ter ${fx(m.qEsp)} até agora · `:''}${okQ?'batendo':'abaixo'}${m.falta>1?` · meta acima do melhor dia (${kbrl(m.falta)})`:''}</p></div>
-    <div class="card kpi bn"><p class="lbl">${nt} · meta ${brl(m.tk,2)}</p><p class="val ${m.qR?(okT?'c-ok':'c-bad'):''}">${m.qR?brl(m.tkR,2):'—'}</p><p class="kl">${m.qR?(okT?'batendo':'abaixo')+` · ${m.tkR>=m.tk?'+':'−'}${brl(Math.abs(m.tkR-m.tk),2)} da meta`:'sem venda ainda'}</p></div>`})()}
-   ${(()=>{const v=ativacoesDia(ls);if(!v)return '';const ok=v.real>=v.esp;
-    return `<div class="card kpi bn" style="grid-column:1/-1"><p class="lbl">Ativações do dia · meta ${fx(v.meta)}</p><p class="val ${ok?'c-ok':'c-bad'}">${fx(v.real)}</p><p class="kl">${v.parcial?`deveria ter ${fx(v.esp)} até agora · `:''}${ok?'batendo':'abaixo'} · revendedores com 1º pedido do ciclo no dia</p></div>`})()}
   </div>`;
 }
 
