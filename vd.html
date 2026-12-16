@@ -921,7 +921,7 @@ const visSel=()=>`<div class="seg2" role="group" aria-label="Ver por"><button cl
 // Modo "sem pedido": quem ainda não comprou, por faixa exata A1..I6 (cor = volume).
 // Modo "atividade": % do grupo (A1 · A2–A3 · I4–I6) que já comprou na cidade, contra a praça (cor = acima/abaixo).
 const FX=['A1','A2','A3','I4','I5','I6'],FXG=[0,1,1,2,2,2],GRN=['A1','A2–A3','I4–I6'],GRD=['comprou no ciclo anterior','2 a 3 ciclos sem comprar','4 a 6 ciclos (inativas)'];
-function corVol(n,max){const a=max?Math.sqrt(n/max):0;return n?`background:oklch(0.62 0.17 250 / ${(.08+.72*a).toFixed(2)});color:${a>.6?'#fff':'inherit'}`:''}
+function corVol(n,rk){const a=rk?rk(n):0,d=a-.5,k=Math.min(1,Math.abs(d)/.5);return d<0?`background:oklch(0.72 0.17 152 / ${(.12+.55*k).toFixed(2)})`:`background:oklch(0.58 0.21 22 / ${(.12+.73*k).toFixed(2)});color:${k>.55?'#fff':'inherit'}`}
 function vOportInat(ps){
  const ids=new Set(ps.map(x=>x.id)),D=V.D,modo=S.imod==='grp'?'grp':'pool';
  const ref={};V.cidades.forEach(c=>{const r=ref[c.praca]=ref[c.praca]||[[0,0],[0,0],[0,0]];c.i.g.forEach((g,k)=>{r[k][0]+=g[0];r[k][1]+=g[1]})});
@@ -935,8 +935,10 @@ function vOportInat(ps){
  const k=S.ordCol&&cols.includes(S.ordCol)?'':S.ordC;
  if(!k)rows.sort((a,b)=>{const va=vCol(a,S.ordCol),vb=vCol(b,S.ordCol);if(va==null)return vb==null?0:1;if(vb==null)return -1;return S.ordDir*(va-vb)||b.pool-a.pool});
  else rows.sort((a,b)=>k==='nome'?a.c.n.localeCompare(b.c.n,'pt-BR'):b.pool-a.pool);
- const maxP=Math.max(1,...rows.flatMap(r=>r.p)),maxT=Math.max(1,...rows.map(r=>r.pool));
- const celPool=(n,g,tc)=>`<td class="${tc||''} ${n?'':'z'}" style="${g&&g.b?corCel(g.tx-g.tr,g.b):''}" title="${fx(n)} sem pedido${g&&g.b?` · grupo na cidade ${pct(g.tx)} já comprou, praça ${pct(g.tr)}`:''}">${n?fx(n):'—'}</td>`;
+ // posição de cada valor entre as células (percentil): espalha as cores mesmo com uma cidade muito maior que as outras
+ const rank=vs=>{const s=vs.filter(v=>v>0).sort((a,b)=>a-b),n=s.length;return v=>{if(!v||!n)return 0;let lo=0;while(lo<n&&s[lo]<v)lo++;let hi=lo;while(hi<n&&s[hi]===v)hi++;return n>1?((lo+hi-1)/2)/(n-1):1}};
+ const maxP=rank(rows.flatMap(r=>r.p)),maxT=rank(rows.map(r=>r.pool));
+ const celPool=(n,max,g,tc)=>`<td class="${tc||''} ${n?'':'z'}" style="${corVol(n,max)}" title="${fx(n)} sem pedido${g&&g.b?` · grupo na cidade ${pct(g.tx)} já comprou, praça ${pct(g.tr)}`:''}">${n?fx(n):'—'}</td>`;
  const celGrp=(x,tc)=>!x.b?'<td class="z">—</td>':`<td class="${tc||''}" style="${corCel(x.tx-x.tr,x.b)}" title="${fx(x.real)} de ${fx(x.b)} já compraram · praça ${pct(x.tr)} · ${fx(x.pool)} sem pedido">${pct(x.tx,0)}<small>praça ${pct(x.tr,0)} · ${fx(x.pool)} sem pedido</small></td>`;
  const totP=FX.map((f,j)=>sum(rows.map(r=>r.p[j]))),gT=[0,1,2].map(k=>{const b=sum(rows.map(r=>r.g[k].b)),re=sum(rows.map(r=>r.g[k].real));return{b,real:re,pool:sum(rows.map(r=>r.g[k].pool))}});
  const top=rows.flatMap(r=>FX.map((f,j)=>({c:r.c,f,n:r.p[j],g:r.g[FXG[j]]}))).filter(o=>o.n>0&&o.g.tx<o.g.tr).sort((a,b)=>b.n-a.n).slice(0,10);
@@ -948,10 +950,10 @@ function vOportInat(ps){
   <div class="kpis k3">${[0,1,2].map(k=>{const g=gT[k];return `<div class="card kpi"><p class="lbl">${GRN[k]} · ${GRD[k]}</p><p class="val">${fx(g.pool)} <span style="font-size:14px;font-weight:600" class="mf">sem pedido</span></p><p class="kl">${pct(g.b?g.real/g.b:0)} do grupo já comprou (${fx(g.real)} de ${fx(g.b)})</p></div>`}).join('')}</div>
   ${top.length?`<div class="card"><div class="card-hd"><div><h2>Por onde começar</h2><p>Faixas com mais revendedores sem pedido em cidades que estão abaixo da praça naquele grupo</p></div><span class="icchip t-accent">${ic('target')}</span></div>
    <div class="pad" style="flex-direction:row;flex-wrap:wrap;gap:8px">${top.map(o=>`<span class="pch" style="padding:6px 12px;font-size:13px">${esc(o.c.n)} · ${o.f} <b>${fx(o.n)} sem pedido</b> <span class="mf">(${GRN[FXG[FX.indexOf(o.f)]]} ${pct(o.g.tx,0)} vs praça ${pct(o.g.tr,0)})</span></span>`).join('')}</div></div>`:''}
-  <div class="card"><div class="card-hd"><div><h2>${modo==='pool'?'Revendedores sem pedido · cidade × faixa':'Atividade do grupo · cidade × praça'}</h2><p>${modo==='pool'?'Quantos de cada faixa ainda não compraram neste ciclo · cor: atividade do grupo da faixa na cidade contra a praça (vermelho = abaixo)':'% do grupo que já comprou neste ciclo, na cidade · embaixo, a mesma % na praça e quantos estão sem pedido'}</p></div>
-   <div class="hleg"><span>abaixo da praça</span><span class="bar"></span><span>acima</span></div></div>
+  <div class="card"><div class="card-hd"><div><h2>${modo==='pool'?'Revendedores sem pedido · cidade × faixa':'Atividade do grupo · cidade × praça'}</h2><p>${modo==='pool'?'Quantos de cada faixa ainda não compraram neste ciclo · quanto mais revendedores, mais vermelho (maior oportunidade); poucos, verde':'% do grupo que já comprou neste ciclo, na cidade · embaixo, a mesma % na praça e quantos estão sem pedido'}</p></div>
+   ${modo==='pool'?'<div class="hleg"><span>poucos</span><span class="bar" style="background:linear-gradient(90deg,oklch(0.72 0.17 152 / .67),oklch(0.72 0.17 152 / .12),oklch(0.58 0.21 22 / .12),oklch(0.58 0.21 22 / .85))"></span><span>muitos</span></div>':'<div class="hleg"><span>abaixo da praça</span><span class="bar"></span><span>acima</span></div>'}</div>
    ${rows.length?`<div class="tw tall" style="max-height:70vh"><table class="hm"><thead><tr><th>Cidade</th>${cols.map(th).join('')}</tr></thead><tbody>
-   ${rows.map(r=>`<tr><td><p class="nm">${esc(r.c.n)} <span class="mf" style="font-weight:500">${esc(r.c.uf)}</span></p><p class="sub">${esc(r.c.er)}${r.c.pdvs.length>1?' · todos os PDVs da praça':''}</p></td>${modo==='pool'?r.p.map((n,j)=>celPool(n,r.g[FXG[j]])).join('')+celPool(r.pool,r.t,'tc'):r.g.map(x=>celGrp(x)).join('')+celGrp(r.t,'tc')}</tr>`).join('')}
+   ${rows.map(r=>`<tr><td><p class="nm">${esc(r.c.n)} <span class="mf" style="font-weight:500">${esc(r.c.uf)}</span></p><p class="sub">${esc(r.c.er)}${r.c.pdvs.length>1?' · todos os PDVs da praça':''}</p></td>${modo==='pool'?r.p.map((n,j)=>celPool(n,maxP,r.g[FXG[j]])).join('')+celPool(r.pool,maxT,r.t,'tc'):r.g.map(x=>celGrp(x)).join('')+celGrp(r.t,'tc')}</tr>`).join('')}
    <tr class="tot"><td><p class="nm">Total · ${rows.length} cidades</p></td>${modo==='pool'?totP.map(n=>`<td><b>${fx(n)}</b></td>`).join('')+`<td class="tc"><b>${fx(sum(totP))}</b></td>`:gT.map(g=>`<td><b>${pct(g.b?g.real/g.b:0,0)}</b><small>${fx(g.pool)} sem pedido</small></td>`).join('')+`<td class="tc"><b>${pct(sum(gT.map(g=>g.real))/(sum(gT.map(g=>g.b))||1),0)}</b></td>`}</tr>
    </tbody></table></div>`:'<p class="empty pad">Nenhuma cidade para este filtro.</p>'}</div>
   <p class="nota">Faixa = ciclos sem comprar no início do ciclo ${esc(V.ciclo)}: A1 comprou no ciclo anterior, A2 e A3 estão há 2 e 3 ciclos sem comprar, I4 a I6 são inativas de 4 a 6 ciclos. Quem ainda não comprou está na faixa exata. Quem já comprou só pode ser separado por grupo (A1, A2–A3, I4–I6), porque a base é uma foto de agora; por isso a comparação com a praça é por grupo. Quem fez o 1º pedido neste ciclo fica fora.</p>
