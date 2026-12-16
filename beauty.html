@@ -579,28 +579,41 @@ function metasQtdTicket(ls,a){
  const c=S.canal==='vddet'?'vd':S.canal==='cons'?'varejo':S.canal;
  if(!['varejo','vd'].includes(c)||S.visao==='mes'||!umDia()||!(a.meta>0))return null;
  const dom=x=>new Date(x+'T12:00').getDay()===0,eDom=dom(S.dia),g={};
- B[c].lojas.forEach(l=>{if(l.dia>=S.dia||!passa(l)||dom(l.dia)!==eDom)return;const x=g[l.dia]=g[l.dia]||{q:0,r:0};x.q+=l.bol||0;x.r+=l.real||0});
- const ds=Object.entries(g).filter(([,x])=>x.q>0).sort((p,q)=>p[0]<q[0]?1:-1).map(([,x])=>x);
+ B[c].lojas.forEach(l=>{if(l.dia>=S.dia||!passa(l)||dom(l.dia)!==eDom)return;const x=g[l.dia]=g[l.dia]||{q:0,r:0,dia:l.dia};x.q+=l.bol||0;x.r+=l.real||0});
+ const ds=Object.values(g).filter(x=>x.q>0).sort((p,q)=>p.dia<q.dia?1:-1);
  if(!ds.length)return null;
- const ult=ds.slice(0,6),qB=sum(ult.map(x=>x.q))/ult.length,tB=sum(ult.map(x=>x.r))/sum(ult.map(x=>x.q));
+ const ult=ds.slice(0,6),tB=sum(ult.map(x=>x.r))/sum(ult.map(x=>x.q));
+ // VD: cada ativação é 1 pedido a mais. Base = pedidos de recompra (pedidos do dia − ativações do dia) + ativações planejadas hoje.
+ // Dia sem dado de ativação (antes do ciclo) usa a proporção ativações/pedidos dos dias conhecidos.
+ let qB=sum(ult.map(x=>x.q))/ult.length,rec=null,av=null;
+ if(c==='vd'&&VDA){const ps=psVDA(),aD=ult.map(x=>ativNoDia(x.dia,ps)),kn=ult.filter((x,i)=>aD[i]!=null),pr=sum(kn.map(x=>x.q))?sum(aD.filter(v=>v!=null))/sum(kn.map(x=>x.q)):0;
+  rec=sum(ult.map((x,i)=>Math.max(0,x.q-(aD[i]!=null?aD[i]:x.q*pr))))/ult.length;const A=ativacoesDia(ls);av=A?A.meta:0;qB=rec+av}
  const qT=Math.max(qB,...ds.map(x=>x.q)),tT=Math.max(tB,...ds.map(x=>x.r/x.q)),M=a.meta;
  let q=qB,tk=tB;const F=M/(qB*tB);
  if(F<=1)tk=M/qB;else{q=Math.min(qT,qB*Math.sqrt(F));tk=Math.min(tT,M/q);if(q*tk<M)q=Math.min(qT,M/tk)}
  const rows=ls.filter(l=>l.canal===c),qR=sum(rows.map(l=>l.bol||0)),rR=sum(rows.map(l=>l.real||0));
  const fr=sum(rows.map(l=>l.esp||0))/(sum(rows.map(l=>l.meta||0))||1);
- return{c,q,tk,qR,tkR:qR?rR/qR:0,qEsp:q*fr,fr,falta:Math.max(0,M-q*tk),n:ult.length};
+ return{c,q,tk,qR,tkR:qR?rR/qR:0,qEsp:q*fr,fr,falta:Math.max(0,M-q*tk),n:ult.length,rec,av};
 }
 // Ativações do dia (VD): meta = quanto ativar no dia para ficar no ritmo da meta de atividade (mesma conta do Plano VD,
 // por PDV x papel: meta do papel x curva do dia - ativos até a véspera); realizado = revendedores da base com 1º pedido no dia.
 let VDA=null;
 function carregarVDA(){return fetch('data/vd.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.pdvs){VDA=j;if(B)render()}}).catch(()=>{})}
+function psVDA(){
+ const noDia=new Set(B.vd.lojas.map(l=>l.id)),ids=new Set(B.vd.lojas.filter(passa).map(l=>l.id)),pr=S.praca.replace(/-\d$/,'');
+ return VDA.pdvs.filter(x=>noDia.has(x.id)?ids.has(x.id):!(S.reg&&x.regional!==S.reg||S.praca&&x.praca!==pr||S.gcv&&x.gcv!==S.gcv||S.gvo&&x.gvo!==S.gvo||S.loja&&x.id!==S.loja));
+}
+// Ativações (1º pedido no ciclo) de um dia passado, no filtro; null se o dia está fora do ciclo do Plano VD
+function ativNoDia(dia,ps){
+ const d=Math.round((new Date(dia+'T12:00')-new Date(VDA.inicio+'T12:00'))/864e5)+1;if(d<1||d>=VDA.H)return null;
+ return sum(ps.map(x=>sum(Object.values(x.novos||{}).map(nv=>nv[d-1]||0))));
+}
 function ativacoesDia(ls){
  if(!VDA||!['vd','vddet'].includes(S.canal)||S.visao==='mes'||!umDia())return null;
  const ini=new Date(VDA.inicio+'T12:00'),d=Math.round((new Date(S.dia+'T12:00')-ini)/864e5)+1;
  if(d<1||d>VDA.nDias||d>VDA.H)return null;
  // PDV com meta no diário segue o filtro do diário; PDV sem meta diária (ex.: ER nova) segue pelos dados do Plano VD
- const noDia=new Set(B.vd.lojas.map(l=>l.id)),ids=new Set(B.vd.lojas.filter(passa).map(l=>l.id)),pr=S.praca.replace(/-\d$/,'');
- const ps=VDA.pdvs.filter(x=>noDia.has(x.id)?ids.has(x.id):!(S.reg&&x.regional!==S.reg||S.praca&&x.praca!==pr||S.gcv&&x.gcv!==S.gcv||S.gvo&&x.gvo!==S.gvo||S.loja&&x.id!==S.loja));
+ const ps=psVDA();
  if(!ps.length)return null;
  let meta=0,real=0;
  ps.forEach(x=>VDA.papeis.forEach(q=>{const b=(x.base||{})[q]||0,nv=(x.novos||{})[q]||[];if(!b)return;
@@ -632,7 +645,7 @@ function kpis(a,ls){
     if(m){const vd=m.c==='vd',nq=vd?'Pedidos':'Boletos',nt=vd?'Ped. médio':'Boleto médio',aq=m.qEsp?m.qR/m.qEsp:0,at=m.tk&&m.qR?m.tkR/m.tk:0;
      R.push(`<p class="${aq>=1?'c-ok':'c-bad'}" title="${fx(m.qR)} de ${fx(m.qEsp)} esperados até agora"><span>${nq}</span><b>${fx(m.qR)}</b><em>${pct(aq,0)}</em></p>`);
      R.push(m.qR?`<p class="${at>=1?'c-ok':'c-bad'}"><span>${nt}</span><b>${brl(m.tkR,0)}</b><em>${pct(at,0)}</em></p>`:`<p><span>${nt}</span><b>—</b><em></em></p>`);
-     M.push(`<p title="${m.falta>1?`meta acima do melhor dia do mês em ${kbrl(m.falta)}`:''}"><span>${nq}</span><b>${fx(m.q)}</b></p>`,`<p><span>${nt}</span><b>${brl(m.tk,0)}</b></p>`)}
+     M.push(`<p title="${m.rec!=null?`${fx(m.rec)} de recompra (média dos últimos dias, sem as ativações) + ${fx(m.av)} ativações do dia${m.q>m.rec+m.av+.5?' + crescimento para a meta':''}`:''}${m.falta>1?` · meta acima do melhor dia do mês em ${kbrl(m.falta)}`:''}"><span>${nq}</span><b>${fx(m.q)}</b></p>`,`<p><span>${nt}</span><b>${brl(m.tk,0)}</b></p>`)}
     if(v){const av=v.esp?v.real/v.esp:0;R.push(`<p class="${av>=1?'c-ok':'c-bad'}" title="${fx(v.real)} de ${fx(v.esp)} esperados até agora"><span>Ativações</span><b>${fx(v.real)}</b><em>${pct(av,0)}</em></p>`);M.push(`<p><span>Ativações</span><b>${fx(v.meta)}</b></p>`)}
     const side=(x,c='')=>x.length?`<div class="sdl ${c}">${x.join('')}</div>`:'';
     const real=kbrl(a.real)+(a.cres!=null?`<span class="cres ${a.cres>=0?'c-ok':'c-bad'}">${a.cres>=0?'+':'−'}${fx(Math.abs(a.cres)*100)}% vs ${(+S.dia.slice(0,4))-1}</span>`:'');
@@ -799,7 +812,11 @@ function mediaVD(){const ls=B.vd.lojas.filter(l=>naVisao(l.dia)),bol=sum(ls.map(
 function metaPedER(id,M){
  const dom=x=>new Date(x+'T12:00').getDay()===0,eDom=dom(S.dia),ds=B.vd.lojas.filter(l=>l.id===id&&l.dia<S.dia&&dom(l.dia)===eDom&&(l.bol||0)>0).sort((a,b)=>a.dia<b.dia?1:-1);
  if(!ds.length||!(M>0))return null;
- const ult=ds.slice(0,6),qB=sum(ult.map(x=>x.bol))/ult.length,tB=sum(ult.map(x=>x.real))/sum(ult.map(x=>x.bol));
+ const ult=ds.slice(0,6),tB=sum(ult.map(x=>x.real))/sum(ult.map(x=>x.bol));
+ let qB=sum(ult.map(x=>x.bol))/ult.length;
+ const px=VDA&&VDA.pdvs.find(p=>p.id===id);   // recompra (pedidos − ativações) + ativações do dia
+ if(px){const aD=ult.map(x=>ativNoDia(x.dia,[px])),kn=ult.filter((x,i)=>aD[i]!=null),pr=sum(kn.map(x=>x.bol))?sum(aD.filter(v=>v!=null))/sum(kn.map(x=>x.bol)):0,A=ativER(id);
+  qB=sum(ult.map((x,i)=>Math.max(0,x.bol-(aD[i]!=null?aD[i]:x.bol*pr))))/ult.length+(A?A.meta:0)}
  const qT=Math.max(qB,...ds.map(x=>x.bol)),tT=Math.max(tB,...ds.map(x=>x.real/x.bol));
  let q=qB,tk=tB;const F=M/(qB*tB);if(F>1){q=Math.min(qT,qB*Math.sqrt(F));tk=Math.min(tT,M/q);if(q*tk<M)q=Math.min(qT,M/tk)}
  return Math.round(q);
