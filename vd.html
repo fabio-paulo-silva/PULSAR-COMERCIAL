@@ -883,7 +883,8 @@ function cel(x,q){
  return{b,real,hoje,meta,necD,necH,need:Math.max(0,necH-real),pool:Math.max(0,b-real),gap:real-necD};
 }
 const soma=cs=>cs.reduce((t,c)=>{for(const k in c)t[k]=(t[k]||0)+c[k];return t},{});
-const status=(gap,nec)=>gap>=0?['ok','Acima da meta']:gap>=-.05*nec?['lv','Perto da meta']:['at','Abaixo da meta'];
+// atingimento = ativos ÷ deveria hoje: 100% ou mais = acima; acima de 95% até 99,99% = perto; até 95% = abaixo
+const status=(gap,nec)=>{const r=nec>0?(gap+nec)/nec:1;return r>=1?['ok','Acima da meta']:r>.95?['lv','Perto da meta']:['at','Abaixo da meta']};
 
 // Sugestão do dia (§9): T distribuído por papel pela necessidade; dentro do papel, pelos PDVs; teto = quem ainda não comprou
 function sugestao(ps,T){
