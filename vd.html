@@ -530,6 +530,13 @@ details.nota[open] summary{margin-bottom:6px}
 .mbar{position:relative;height:8px;border-radius:999px;background:var(--muted);margin-bottom:5px}
 .mbar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px}.mbar i.ok{background:oklch(0.68 0.17 152)}.mbar i.bad{background:oklch(0.62 0.2 25)}
 .mbar b{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;background:var(--foreground);border-radius:2px}
+.atp{display:inline-block;min-width:64px;padding:4px 10px;border-radius:999px;font-weight:800;font-variant-numeric:tabular-nums;font-size:13px;text-align:center}
+.atp.ok{background:color-mix(in oklch,var(--success-ink) 14%,transparent);color:var(--success-ink)}.atp.bad{background:color-mix(in oklch,var(--destructive) 12%,transparent);color:var(--destructive)}
+.tplan thead th,.tmx thead th{background:var(--muted);font-size:11px;letter-spacing:.04em}
+.tplan tbody tr:nth-child(even) td{background:color-mix(in oklch,var(--muted) 40%,transparent)}
+.tplan tbody tr:hover td,.tmx tbody tr:hover td{background:color-mix(in oklch,var(--primary) 8%,transparent)}
+.tplan td,.tplan th{padding:12px 16px}
+.tplan tfoot td{border-top:2px solid var(--border);background:var(--muted);font-weight:800}
 .tplan td{vertical-align:middle}
 .abar{position:relative;height:10px;border-radius:999px;background:var(--muted);margin:2px 0 6px}
 .abar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;max-width:100%}
@@ -962,28 +969,27 @@ function vHoje(ps){
  const tp=soma(linhasP.map(r=>r.c));
  const pdvRows=ps.map(x=>{const c=soma(V.papeis.map(q=>cel(x,q)));const s=sug.porPdv[x.id]||{};return{x,c,s,tot:sum(Object.values(s))}}).sort((a,b)=>b.tot-a.tot||a.c.gap-b.c.gap);
  const linhasO=[...linhasP].sort((a,b)=>(sug.porP[b.q]||0)-(sug.porP[a.q]||0)||a.c.gap-b.c.gap);
- const barra=(c,q)=>{const at=c.b?c.real/c.b:0,de=c.b?c.necD/c.b:0,mt=q?V.metaPapel[q]:(c.b?c.meta/c.b:0),ok=c.gap>=0;
-  return `<div class="abar"><i class="${ok?'ok':'bad'}" style="width:${(at*100).toFixed(1)}%"></i><b style="left:${(de*100).toFixed(1)}%" title="deveria hoje ${pct(de)}"></b><u style="left:${(Math.min(1,mt)*100).toFixed(1)}%" title="meta do ciclo ${pct(mt)}"></u></div>
-   <p class="asub"><b class="${ok?'c-ok':'c-bad'}">${pct(at)}</b> · deveria ${pct(de)} · meta ${pct(mt,0)}</p>`};
+ const cel4=(c,q)=>{const at=c.b?c.real/c.b:0,de=c.b?c.necD/c.b:0,mt=q?V.metaPapel[q]:(c.b?c.meta/c.b:0),ok=c.gap>=0;
+  return `<td class="r tnum">${fx(c.b)}</td><td class="r tnum">${fx(c.real)}</td><td class="c"><span class="atp ${ok?'ok':'bad'}">${pct(at)}</span></td><td class="r tnum mf">${pct(de)}</td><td class="r tnum mf">${pct(mt,0)}</td>`};
  const ativ=(n,h)=>`<div class="aplan"><b>${n?fx(n):'—'}</b><small>${h?`${fx(h)} já hoje`:'&nbsp;'}</small></div>`;
  $('view').innerHTML=`<section class="sec">
   <div class="card pdvmain"><div class="dirhd"><div><h2 style="font-size:20px">Quem precisa ativar hoje · ${ddm(dataDia(V.H))}</h2><p class="mf" style="font-size:13px">Por PDV / ER, já dividido pelos papéis com atraso</p></div>
    <div class="pdvtot"><small>Rev. para ativar</small><b>${fx(sum(Object.values(sug.porP)))}</b></div></div>
    ${(()=>{const pt=q=>sum(pdvRows.map(r=>r.s[q]||0)),pc=V.papeis.filter(q=>pt(q)>0).sort((a,b)=>pt(b)-pt(a)),gmx=Math.max(1,...pdvRows.flatMap(r=>pc.map(q=>r.s[q]||0)));
-    return `<div class="tw tall" style="max-height:640px"><table class="tmx"><thead><tr><th>PDV / ER</th><th class="c">Rev. para ativar</th><th style="min-width:150px">Atividade</th><th class="r">Gap</th>${pc.map(q=>`<th class="c pcol" title="${esc(q)} · ${fx(pt(q))} para ativar">${papIc(q)}<span>${esc(q.replace(' GB',''))}</span></th>`).join('')}</tr></thead><tbody>
+    return `<div class="tw tall" style="max-height:640px"><table class="tmx"><thead><tr><th>PDV / ER</th><th class="c">Rev. para ativar</th><th class="c">Atividade</th><th class="r">Deveria</th><th class="r">Gap</th>${pc.map(q=>`<th class="c pcol" title="${esc(q)} · ${fx(pt(q))} para ativar">${papIc(q)}<span>${esc(q.replace(' GB',''))}</span></th>`).join('')}</tr></thead><tbody>
     ${pdvRows.map(({x,c,s,tot})=>{const at=c.b?c.real/c.b:0,de=c.b?c.necD/c.b:0,ok=c.gap>=0;return `<tr><td><p class="nm">${esc(x.nome)}</p><p class="sub">${esc(x.id)} · ${esc(x.praca)} · ${esc(x.gvo)}</p></td>
      <td class="c"><span class="rpa ${tot?'':'ok'}">${tot?fx(tot):'✓'}</span>${c.hoje?`<p class="sub" style="text-align:center">${fx(c.hoje)} já hoje</p>`:''}</td>
-     <td><div class="mbar"><i class="${ok?'ok':'bad'}" style="width:${Math.min(100,at/(Math.max(at,de,.01)*1.15)*100).toFixed(0)}%"></i><b style="left:${Math.min(100,de/(Math.max(at,de,.01)*1.15)*100).toFixed(0)}%"></b></div><p class="sub"><b class="${ok?'c-ok':'c-bad'}">${pct(at)}</b> · deveria ${pct(de)}</p></td>
+     <td class="c"><span class="atp ${ok?'ok':'bad'}">${pct(at)}</span></td><td class="r tnum mf">${pct(de)}</td>
      <td class="r tnum"><b class="${ok?'c-ok':'c-bad'}">${sg(c.gap)}</b></td>
      ${pc.map(q=>{const v=s[q]||0,a=Math.sqrt(v/gmx);return `<td class="c mxc" ${v?`style="background:oklch(0.62 0.2 25 / ${(.1+.75*a).toFixed(2)});color:${a>.55?'#fff':'inherit'}"`:''}>${v?fx(v):'<span class="mf">·</span>'}</td>`}).join('')}</tr>`}).join('')}
     </tbody></table></div>`})()}</div>
   <div class="card"><div class="dirhd"><div><h2 style="font-size:18px">Por papel</h2><p class="mf" style="font-size:13px">Quanto ativar hoje em cada papel para ficar no ritmo</p></div>
    <div class="fld"><label for="tT">Planejado hoje</label><input id="tT" class="tinp" type="number" min="0" step="10" value="${T}"><button class="btn ghost sm" type="button" id="tReset" title="Voltar para a necessidade do dia">${ic('rotate-ccw')}${fx(need)}</button></div></div>
-   <div class="tw"><table class="tplan"><thead><tr><th>Papel</th><th style="min-width:260px">Atividade do ciclo</th><th class="r">Gap</th><th class="r">Ativar hoje</th></tr></thead><tbody>
-   ${linhasO.map(({q,c})=>{const [st,stt]=status(c.gap,c.necD);return `<tr><td><p class="nm" style="display:flex;align-items:center;gap:8px">${papIc(q)}${esc(q)}</p><p class="sub">${fx(c.real)} de ${fx(c.b)} · <span class="stt ${st}">${stt}</span></p></td>
-    <td>${barra(c,q)}</td><td class="r tnum"><b class="${c.gap>=0?'c-ok':'c-bad'}">${sg(c.gap)}</b></td><td class="r">${ativ(sug.porP[q]||0,c.hoje)}</td></tr>`}).join('')}
-   </tbody><tfoot><tr><td><p class="nm">Total</p><p class="sub">${fx(tp.real)} de ${fx(tp.b)}</p></td><td>${barra(tp)}</td><td class="r tnum"><b class="${tp.gap>=0?'c-ok':'c-bad'}">${sg(tp.gap)}</b></td><td class="r">${ativ(sum(Object.values(sug.porP)),tp.hoje)}</td></tr></tfoot></table></div>
-   <div class="tleg" style="padding:12px 20px"><span><i class="lg-b"></i>deveria hoje</span><span><i class="lg-u"></i>meta do ciclo</span></div></div>
+   <div class="tw"><table class="tplan"><thead><tr><th>Papel</th><th class="r">Base</th><th class="r">Ativos</th><th class="c">Atividade</th><th class="r">Deveria hoje</th><th class="r">Meta do ciclo</th><th class="r">Gap</th><th class="r">Ativar hoje</th></tr></thead><tbody>
+   ${linhasO.map(({q,c})=>{const [st,stt]=status(c.gap,c.necD);return `<tr><td><p class="nm" style="display:flex;align-items:center;gap:8px">${papIc(q)}${esc(q)}</p><p class="sub"><span class="stt ${st}">${stt}</span></p></td>
+    ${cel4(c,q)}<td class="r tnum"><b class="${c.gap>=0?'c-ok':'c-bad'}">${sg(c.gap)}</b></td><td class="r">${ativ(sug.porP[q]||0,c.hoje)}</td></tr>`}).join('')}
+   </tbody><tfoot><tr><td><p class="nm">Total</p></td>${cel4(tp)}<td class="r tnum"><b class="${tp.gap>=0?'c-ok':'c-bad'}">${sg(tp.gap)}</b></td><td class="r">${ativ(sum(Object.values(sug.porP)),tp.hoje)}</td></tr></tfoot></table></div>
+</div>
   <div class="card chart"><div class="card-hd"><div><h2>Atividade acumulada do ciclo</h2><p>% da base que já comprou × ritmo da meta</p></div>
    <div class="fld" style="flex-direction:row;align-items:center;gap:8px"><label for="gPap">Papel</label><select id="gPap"><option value="">Todos</option>${V.papeis.map(q=>`<option ${q===S.gpap?'selected':''}>${esc(q)}</option>`).join('')}</select></div></div>
    <div class="pad">${graficoAcum(ps)}</div></div>
