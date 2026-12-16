@@ -275,7 +275,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 .kpi.bn.side .val{font-size:clamp(22px,2.1vw,30px);white-space:nowrap}
 .kpi.bn.side .sdl{align-self:center}
 @container (max-width:330px){.kpi.bn.side{grid-template-columns:1fr}.kpi.bn.side .sdl{justify-self:start}}
-.sdl{display:grid;grid-template-columns:auto auto;column-gap:10px;row-gap:4px;align-items:baseline;font-size:12.5px;white-space:nowrap}
+.sdl{display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:4px;align-items:baseline;font-size:12.5px;white-space:nowrap}
 .sdl.c3{grid-template-columns:auto auto auto}
 .sdl p{display:contents}
 .sdl span{text-align:right}.sdl b{text-align:right}
@@ -631,8 +631,8 @@ function kpis(a,ls){
    ${(()=>{const m=metasQtdTicket(ls,a),v=ativacoesDia(ls),R=[],M=[];
     if(m){const vd=m.c==='vd',nq=vd?'Pedidos':'Boletos',nt=vd?'Ped. médio':'Boleto médio',aq=m.qEsp?m.qR/m.qEsp:0,at=m.tk&&m.qR?m.tkR/m.tk:0;
      R.push(`<p class="${aq>=1?'c-ok':'c-bad'}" title="${fx(m.qR)} de ${fx(m.qEsp)} esperados até agora"><span>${nq}</span><b>${fx(m.qR)}</b><em>${pct(aq,0)}</em></p>`);
-     R.push(m.qR?`<p class="${at>=1?'c-ok':'c-bad'}"><span>${nt}</span><b>${brl(m.tkR,2)}</b><em>${pct(at,0)}</em></p>`:`<p><span>${nt}</span><b>—</b><em></em></p>`);
-     M.push(`<p title="${m.falta>1?`meta acima do melhor dia do mês em ${kbrl(m.falta)}`:''}"><span>${nq}</span><b>${fx(m.q)}</b></p>`,`<p><span>${nt}</span><b>${brl(m.tk,2)}</b></p>`)}
+     R.push(m.qR?`<p class="${at>=1?'c-ok':'c-bad'}"><span>${nt}</span><b>${brl(m.tkR,0)}</b><em>${pct(at,0)}</em></p>`:`<p><span>${nt}</span><b>—</b><em></em></p>`);
+     M.push(`<p title="${m.falta>1?`meta acima do melhor dia do mês em ${kbrl(m.falta)}`:''}"><span>${nq}</span><b>${fx(m.q)}</b></p>`,`<p><span>${nt}</span><b>${brl(m.tk,0)}</b></p>`)}
     if(v){const av=v.esp?v.real/v.esp:0;R.push(`<p class="${av>=1?'c-ok':'c-bad'}" title="${fx(v.real)} de ${fx(v.esp)} esperados até agora"><span>Ativações</span><b>${fx(v.real)}</b><em>${pct(av,0)}</em></p>`);M.push(`<p><span>Ativações</span><b>${fx(v.meta)}</b></p>`)}
     const side=(x,c='')=>x.length?`<div class="sdl ${c}">${x.join('')}</div>`:'';
     const real=kbrl(a.real)+(a.cres!=null?`<span class="cres ${a.cres>=0?'c-ok':'c-bad'}">${a.cres>=0?'+':'−'}${fx(Math.abs(a.cres)*100)}% vs ${(+S.dia.slice(0,4))-1}</span>`:'');
