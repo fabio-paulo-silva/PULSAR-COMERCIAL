@@ -561,6 +561,24 @@ function fillFiltros(){
  $('fCons').innerHTML='<option value="">Todos</option>'+cs.map(([i,t])=>`<option value="${esc(i)}" ${i===S.cons?'selected':''}>${esc(t)}</option>`).join('');
 }
 
+// Meta de boletos/pedidos e de boleto/pedido médio do dia (alcançáveis): base = o que o filtro fez nos últimos 6 dias
+// equivalentes (domingo compara com domingos; demais dias sem domingo); o crescimento que a meta (com GAP) pede é
+// dividido igualmente entre as duas alavancas (raiz do fator), cada uma com teto no melhor dia equivalente do mês.
+function metasQtdTicket(ls,a){
+ const c=S.canal==='vddet'?'vd':S.canal==='cons'?'varejo':S.canal;
+ if(!['varejo','vd'].includes(c)||S.visao==='mes'||!umDia()||!(a.meta>0))return null;
+ const dom=x=>new Date(x+'T12:00').getDay()===0,eDom=dom(S.dia),g={};
+ B[c].lojas.forEach(l=>{if(l.dia>=S.dia||!passa(l)||dom(l.dia)!==eDom)return;const x=g[l.dia]=g[l.dia]||{q:0,r:0};x.q+=l.bol||0;x.r+=l.real||0});
+ const ds=Object.entries(g).filter(([,x])=>x.q>0).sort((p,q)=>p[0]<q[0]?1:-1).map(([,x])=>x);
+ if(!ds.length)return null;
+ const ult=ds.slice(0,6),qB=sum(ult.map(x=>x.q))/ult.length,tB=sum(ult.map(x=>x.r))/sum(ult.map(x=>x.q));
+ const qT=Math.max(qB,...ds.map(x=>x.q)),tT=Math.max(tB,...ds.map(x=>x.r/x.q)),M=a.meta;
+ let q=qB,tk=tB;const F=M/(qB*tB);
+ if(F<=1)tk=M/qB;else{q=Math.min(qT,qB*Math.sqrt(F));tk=Math.min(tT,M/q);if(q*tk<M)q=Math.min(qT,M/tk)}
+ const rows=ls.filter(l=>l.canal===c),qR=sum(rows.map(l=>l.bol||0)),rR=sum(rows.map(l=>l.real||0));
+ const fr=sum(rows.map(l=>l.esp||0))/(sum(rows.map(l=>l.meta||0))||1);
+ return{c,q,tk,qR,tkR:qR?rR/qR:0,qEsp:q*fr,fr,falta:Math.max(0,M-q*tk),n:ult.length};
+}
 function kpis(a,ls){
  const por=c=>{const x=agg(ls.filter(l=>l.canal===c)),nm=c==='vd'?'VD':'Varejo';return x.meta?`${nm} ${kbrl(x.realM)} de ${kbrl(x.meta)} (${pct(x.at)})`:x.real?`${nm} ${kbrl(x.real)} (sem meta, fora do %)`:''};
  const semM=ls.filter(l=>l.canal==='hub'&&!(l.meta>0));
@@ -584,6 +602,10 @@ function kpis(a,ls){
    ${big((mes?'Meta do mês':umDia()?'Meta do dia':`Meta dos ${S.sel.size} dias`)+(S.gap&&!mes?' com GAP':''),a.meta>0?kbrl(a.meta):'sem meta')}
    ${big('GAP',a.meta>0?`${g>=0?'+':'−'}${kbrl(Math.abs(g))}`:'—',a.meta>0?`gap ${g>=0?'up':'dn'}`:'')}
    ${big(mes?'Projeção do mês':umDia()?'Projeção de fechamento':'Projeção dos dias',a.proj==null?'—':kbrl(a.proj),a.proj==null||!(a.meta>0)?'':'c-'+tom(a.projM/a.meta))}
+   ${(()=>{const m=metasQtdTicket(ls,a);if(!m)return '';const v=m.c==='vd',nq=v?'Pedidos':'Boletos',nt=v?'Pedido médio':'Boleto médio',parcial=m.fr<.999;
+    const okQ=m.qR>=m.qEsp,okT=m.tkR>=m.tk;
+    return `<div class="card kpi bn"><p class="lbl">${nq} · meta ${fx(m.q)}</p><p class="val ${okQ?'c-ok':'c-bad'}">${fx(m.qR)}</p><p class="kl">${parcial?`deveria ter ${fx(m.qEsp)} até agora · `:''}${okQ?'batendo':'abaixo'}${m.falta>1?` · meta acima do melhor dia (${kbrl(m.falta)})`:''}</p></div>
+    <div class="card kpi bn"><p class="lbl">${nt} · meta ${brl(m.tk,2)}</p><p class="val ${m.qR?(okT?'c-ok':'c-bad'):''}">${m.qR?brl(m.tkR,2):'—'}</p><p class="kl">${m.qR?(okT?'batendo':'abaixo')+` · ${m.tkR>=m.tk?'+':'−'}${brl(Math.abs(m.tkR-m.tk),2)} da meta`:'sem venda ainda'}</p></div>`})()}
   </div>`;
 }
 
