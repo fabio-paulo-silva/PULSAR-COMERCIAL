@@ -1042,7 +1042,9 @@ function vOportInat(ps){
  const rank=vs=>{const s=vs.filter(v=>v>0).sort((a,b)=>a-b),n=s.length;return v=>{if(!v||!n)return 0;let lo=0;while(lo<n&&s[lo]<v)lo++;let hi=lo;while(hi<n&&s[hi]===v)hi++;return n>1?((lo+hi-1)/2)/(n-1):1}};
  const maxP=rank(rows.flatMap(r=>r.p)),maxT=rank(rows.map(r=>r.pool));
  const celPool=(n,max,g,tc)=>`<td class="${tc||''} ${n?'':'z'}" style="${corVol(n,max)}" title="${vv(n)} ${REC?'de potencial':'sem pedido'}${g&&g.b?` · grupo na cidade ${pct(g.tx)} já comprou, praça ${pct(g.tr)}`:''}">${n?vv(n):'—'}</td>`;
- const celGrp=(x,tc)=>!x.b?'<td class="z">—</td>':`<td class="${tc||''}" style="${corCel(x.tx-x.tr,x.b)}" title="${fx(x.real)} de ${fx(x.b)} já compraram · praça ${pct(x.tr)} · ${fx(x.pool)} sem pedido">${pct(x.tx,0)}<small>praça ${pct(x.tr,0)} · ${fx(x.pool)} sem pedido</small></td>`;
+ const gv=rows.flatMap(r=>r.g.filter(x=>x.b).map(x=>x.tx-x.tr)),gN=Math.min(0,...gv)||-1,gP=Math.max(0,...gv)||1,tv=rows.map(r=>r.t.tx-r.t.tr),tN=Math.min(0,...tv)||-1,tP=Math.max(0,...tv)||1;
+ const cgG=(v,tc)=>{if(!v)return'background:var(--muted)';const a=Math.sqrt(v<0?v/(tc?tN:gN):v/(tc?tP:gP));return v<0?`background:oklch(0.58 0.21 22 / ${(.08+.8*a).toFixed(2)});color:${a>.6?'#fff':'inherit'}`:`background:oklch(0.72 0.17 152 / ${(.08+.55*a).toFixed(2)})`};
+ const celGrp=(x,tc)=>!x.b?'<td class="z">—</td>':`<td class="${tc||''}" style="${cgG(x.tx-x.tr,tc)}" title="${fx(x.real)} de ${fx(x.b)} já compraram · praça ${pct(x.tr)} · ${fx(x.pool)} sem pedido">${pct(x.tx,0)}<small>praça ${pct(x.tr,0)} · ${fx(x.pool)} sem pedido</small></td>`;
  const totP=FX.map((f,j)=>sum(rows.map(r=>r.p[j]))),gT=[0,1,2].map(k=>{const b=sum(rows.map(r=>r.g[k].b)),re=sum(rows.map(r=>r.g[k].real));return{b,real:re,pool:sum(rows.map(r=>r.g[k].pool))}});
  const top=rows.flatMap(r=>FX.map((f,j)=>({c:r.c,f,n:r.p[j],g:r.g[FXG[j]]}))).filter(o=>o.n>0&&(REC||o.g.tx<o.g.tr-.005)).sort((a,b)=>b.n-a.n).slice(0,8);
  const th=q=>`<th class="hs${S.ordCol===q?' on':''}" data-ordcol="${q}" title="Ordenar: clique de novo para inverter">${q==='TOTAL'?'Total':q} <span class="ar">${S.ordCol===q?(S.ordDir<0?'▼':'▲'):'↕'}</span></th>`;
@@ -1080,11 +1082,17 @@ function vOport(ps){
  if(S.ordCol)rows.sort((a,b)=>{const va=vCol(a),vb=vCol(b);if(va==null)return vb==null?0:1;if(vb==null)return -1;return S.ordDir*(va-vb)||b.t.b-a.t.b});
  else rows.sort((a,b)=>GM==='rec'?a.t.rg-b.t.rg:GM==='ativ'?(a.t.real/a.t.b-a.t.nec/a.t.b)-(b.t.real/b.t.b-b.t.nec/b.t.b):a.t.gap-b.t.gap);
  const tot=V.papeis.map((q,i)=>{const xs=rows.map(r=>r.cs[i]).filter(Boolean),s=soma(xs);s.rg=rgS(xs);return s});const TT=soma(tot.filter(t=>t.b));TT.rg=rgS(tot);
- const val=(x,tc)=>!x||!x.b?'<td class="z">—</td>':GM==='rec'
-  ?`<td class="${tc||''}" style="${corCel(x.b?x.real/x.b-x.nec/x.b:0,x.b)}" title="gap ${sg(x.gap)} revendedores × RPA · ${fx(x.real)} ativos de ${fx(x.b)}">${x.rg>0?'+':''}${brlK(x.rg)}<small>${sg(x.gap)} rev. · ${pct(x.real/x.b,0)}</small></td>`
+ // cor pelo tamanho do gap mostrado (receita, revendedores ou p.p.): o maior gap negativo é o mais vermelho; totais têm escala própria
+ const mv=x=>!x||!x.b?0:GM==='rec'?x.rg:GM==='rev'?x.gap:x.real/x.b-x.nec/x.b;
+ const esc2=xs=>{const v=xs.filter(x=>x&&x.b).map(mv);return{n:Math.min(0,...v)||-1,p:Math.max(0,...v)||1}};
+ const SC={c:esc2(rows.flatMap(r=>r.cs)),tc:esc2(rows.map(r=>r.t)),tr:esc2(tot)};
+ const cg=(x,k)=>{const v=mv(x),s=SC[k||'c'];if(!v)return'background:var(--muted)';const a=Math.sqrt(v<0?v/s.n:v/s.p);
+  return v<0?`background:oklch(0.58 0.21 22 / ${(.08+.8*a).toFixed(2)});color:${a>.6?'#fff':'inherit'}`:`background:oklch(0.72 0.17 152 / ${(.08+.55*a).toFixed(2)})`};
+ const val=(x,tc,sk)=>!x||!x.b?'<td class="z">—</td>':GM==='rec'
+  ?`<td class="${tc||''}" style="${cg(x,sk||(tc?'tc':'c'))}" title="gap ${sg(x.gap)} revendedores × RPA · ${fx(x.real)} ativos de ${fx(x.b)}">${x.rg>0?'+':''}${brlK(x.rg)}<small>${sg(x.gap)} rev. · ${pct(x.real/x.b,0)}</small></td>`
   :GM==='rev'
-  ?`<td class="${tc||''}" style="${corCel(x.b?x.real/x.b-x.nec/x.b:0,x.b)}" title="${fx(x.real)} ativos de ${fx(x.b)} (${pct(x.real/x.b)}) · deveria ${fx(x.nec)} (${pct(x.nec/x.b)})">${sg(x.gap)}<small>${pct(x.real/x.b,0)} · base ${fx(x.b)}</small></td>`
-  :`<td class="${tc||''}" style="${corCel(x.real/x.b-x.nec/x.b,x.b)}" title="${fx(x.real)} ativos de ${fx(x.b)} · deveria ${pct(x.nec/x.b)} · gap ${sg(x.gap)}">${pct(x.real/x.b)}<small>deveria ${pct(x.nec/x.b,0)}</small></td>`;
+  ?`<td class="${tc||''}" style="${cg(x,sk||(tc?'tc':'c'))}" title="${fx(x.real)} ativos de ${fx(x.b)} (${pct(x.real/x.b)}) · deveria ${fx(x.nec)} (${pct(x.nec/x.b)})">${sg(x.gap)}<small>${pct(x.real/x.b,0)} · base ${fx(x.b)}</small></td>`
+  :`<td class="${tc||''}" style="${cg(x,sk||(tc?'tc':'c'))}" title="${fx(x.real)} ativos de ${fx(x.b)} · deveria ${pct(x.nec/x.b)} · gap ${sg(x.gap)}">${pct(x.real/x.b)}<small>deveria ${pct(x.nec/x.b,0)}</small></td>`;
  const comp=V.papeis.filter((q,i)=>tot[i].b>0);const ix=comp.map(q=>V.papeis.indexOf(q));
  const top=rows.flatMap(r=>ix.map(i=>({c:r.c,q:V.papeis[i],x:r.cs[i]}))).filter(o=>o.x&&o.x.gap<0).sort((a,b)=>GM==='rec'?a.x.rg-b.x.rg:a.x.gap-b.x.gap).slice(0,8);
  const cob=V.cobertura;
@@ -1099,7 +1107,7 @@ function vOport(ps){
    <div class="hleg"><span>atrasado</span><span class="bar"></span><span>acima</span></div></div>
    ${rows.length?`<div class="tw tall" style="max-height:70vh"><table class="hm"><thead><tr><th>Cidade</th>${[...comp,'TOTAL'].map(q=>`<th class="hs${S.ordCol===q?' on':''}" data-ordcol="${esc(q)}" title="Ordenar por ${q==='TOTAL'?'Total':esc(q)} (${GM==='rec'?'receita':GM==='rev'?'revendedores':'atividade'}): clique de novo para inverter">${q==='TOTAL'?'Total':`<span style="display:inline-flex;align-items:center;gap:5px">${papIc(q)}${esc(q.replace(' GB',''))}</span>`} <span class="ar">${S.ordCol===q?(S.ordDir<0?'▼':'▲'):'↕'}</span></th>`).join('')}</tr></thead><tbody>
    ${rows.map(r=>`<tr><td><p class="nm">${esc(r.c.n)} <span class="mf" style="font-weight:500">${esc(r.c.uf)}</span></p><p class="sub">${esc(r.c.er)}${r.c.pdvs.length>1?' · todos os PDVs da praça':''}</p></td>${ix.map(i=>val(r.cs[i])).join('')}${val(r.t,'tc')}</tr>`).join('')}
-   <tr class="tot"><td><p class="nm">Total · ${rows.length} cidades</p></td>${ix.map(i=>val(tot[i])).join('')}${val(TT,'tc')}</tr>
+   <tr class="tot"><td><p class="nm">Total · ${rows.length} cidades</p></td>${ix.map(i=>val(tot[i],'','tr')).join('')}${val(TT,'tc')}</tr>
    </tbody></table></div>`:'<p class="empty pad">Nenhuma cidade para este filtro.</p>'}</div>
   <p class="nota">Cidade = cidade de residência do revendedor da base, ligada ao PDV pela planilha de cidades atendidas. Natal e São Luís são atendidas por todos os PDVs da praça: a cidade aparece inteira em qualquer PDV dessas praças. Revendedores de cidades que não atendemos ficam fora do mapa (${fx(cob.foraCidades)} de ${fx(cob.base)}). Grafias diferentes da mesma cidade foram unificadas.</p>
  </section>`;
