@@ -130,6 +130,7 @@ select:focus-visible,input:focus-visible,textarea:focus-visible,button:focus-vis
 .dia.mes{width:auto;padding:4px 10px}
 .dleg i.dl-fut{border-top:2px dashed var(--muted-fg)}
 .hreal{margin:4px 0 0;font-size:13px;color:var(--muted-fg)} .hreal b{font-size:14px}
+.kpi.hero .hreal{color:oklch(1 0 0 / .75)}.kpi.hero .hreal b{color:#fff}
 .dec .real{margin:-4px 0 8px;font-size:13px;color:var(--muted-fg)}
 .chart .mb.fut{opacity:.14}
 .dica{font-size:11px;color:var(--muted-fg)}
@@ -925,26 +926,47 @@ function kpis(ps){
  // o crescimento que a meta com GAP pede é dividido igualmente entre as duas alavancas (√ do fator),
  // e cada uma é limitada ao melhor dia útil do ciclo; o que passar do teto vai para a outra.
  const uteis=[];for(let d=ate-1;d>=ini;d--){if(new Date(dataDia(1).getFullYear(),dataDia(1).getMonth(),d+1).getDay()===0)continue;
-  const pd=sum(rs.map(r=>r.ped[d])),rv=sum(rs.map(r=>r.real[d]));if(pd>0)uteis.push({pd,rv})}
+  const pd=sum(rs.map(r=>r.ped[d])),rv=sum(rs.map(r=>r.real[d]));if(pd>0)uteis.push({pd,rv,d})}
  const ult=uteis.slice(0,6),pedBase=ult.length?sum(ult.map(u=>u.pd))/ult.length:0,recBase=sum(ult.map(u=>u.rv));
  const pmBase=ult.length&&sum(ult.map(u=>u.pd))?recBase/sum(ult.map(u=>u.pd)):pm;
  const pedTeto=Math.max(pedBase,...uteis.map(u=>u.pd)),pmTeto=Math.max(pmBase,...uteis.map(u=>u.pd?u.rv/u.pd:0));
- let pedS=pedBase,pmS=pmBase,acima=0;
- if(pedBase&&pmBase){const F=metaDia/(pedBase*pmBase);
-  if(F<=1){pedS=pedBase;pmS=metaDia/pedBase}
-  else{const r=Math.sqrt(F);pedS=Math.min(pedTeto,pedBase*r);pmS=Math.min(pmTeto,metaDia/pedS);if(pmS*pedS<metaDia)pedS=Math.min(pedTeto,metaDia/pmS);acima=Math.max(0,metaDia-pedS*pmS)}}
- const vr=(a,b)=>b?(a/b-1):0,tg=v=>`${v>=0?'+':'−'}${fx(Math.abs(v*100),0)}%`;
+ // Cada ativação é 1 pedido a mais: base = recompra (pedidos − ativações de cada dia) + ativações de hoje
+ const ativD=d=>{const k=d-ini+1;if(k<1||k>=H)return null;return sum(ps.flatMap(x=>Object.values(x.novos||{}).map(nv=>nv[k-1]||0)))};
+ const ativHoje=sum(ps.flatMap(x=>V.papeis.map(q=>cel(x,q).need)));
+ const aK=ult.map(u=>ativD(u.d)),kn=ult.filter((u,i)=>aK[i]!=null),prA=sum(kn.map(u=>u.pd))?sum(aK.filter(v=>v!=null))/sum(kn.map(u=>u.pd)):0;
+ const recompra=ult.length?sum(ult.map((u,i)=>Math.max(0,u.pd-(aK[i]!=null?aK[i]:u.pd*prA))))/ult.length:0;
+ const pedB2=recompra+ativHoje,pedT2=Math.max(pedB2,pedTeto);
+ let pedS=pedB2,pmS=pmBase,acima=0;
+ if(pedB2&&pmBase){const F=metaDia/(pedB2*pmBase);
+  if(F<=1){pedS=pedB2;pmS=metaDia/pedB2}
+  else{const r=Math.sqrt(F);pedS=Math.min(pedT2,pedB2*r);pmS=Math.min(pmTeto,metaDia/pedS);if(pmS*pedS<metaDia)pedS=Math.min(pedT2,metaDia/pmS);acima=Math.max(0,metaDia-pedS*pmS)}}
  const cs=soma(ps.flatMap(x=>V.papeis.map(q=>cel(x,q))));
- const atv=cs.b?cs.real/cs.b:0,nec=cs.b?cs.necD/cs.b:0,meta=cs.b?cs.meta/cs.b:0,falta=Math.max(0,Math.round(cs.meta)-cs.real);
+ const atv=cs.b?cs.real/cs.b:0,nec=cs.b?cs.necD/cs.b:0,meta=cs.b?cs.meta/cs.b:0;
  const [st,stt]=status(cs.gap,cs.necD);
- $('kpis').className='kpis k3';
- $('kpis').className='kpis k3';
+ // Mês (como o Varejo): % da meta até ontem, deveria estar e projeção no ritmo
+ const metaMes=sum(rs.map(r=>sum(r.meta))),mAc=sum(rs.map(r=>sum(r.meta.slice(0,dom-1)))),rAc=sum(rs.map(r=>sum(r.real.slice(0,dom-1))));
+ const at=metaMes?rAc/metaMes:0,esp=metaMes?mAc/metaMes:0,proj=mAc?rAc/mAc:0,ok=at>=esp,stP=proj>=1?'ok':proj>=.96?'warn':'bad';
+ const gapR=rAc-mAc,recup=metaDia-metaOf,resto=sum(rs.map(r=>sum(r.meta.slice(dom-1)))),peso=resto?metaOf/resto:0;
+ const chip=(s,txt,i)=>`<span class="ritmo ${s}">${ic(i)}${txt}</span>`;
+ $('kpis').className='kpis';
  $('kpis').innerHTML=`
-  <div class="card kpi"><p class="lbl">Meta do dia com GAP · ${ddm(dataDia(H))}</p><p class="val">${kbrl(metaDia)}</p><p class="kl">meta oficial ${kbrl(metaOf)}${metaDia>metaOf+1?` + GAP ${kbrl(metaDia-metaOf)}`:' · sem GAP'}${realHoje?` · realizado até agora ${kbrl(realHoje)} (${pct(metaDia?realHoje/metaDia:0)})`:''}</p></div>
-  <div class="card kpi"><p class="lbl">Pedidos necessários</p><p class="val">${fx(pedS)}</p><p class="kl">${tg(vr(pedS,pedBase))} sobre a média dos últimos ${ult.length} dias úteis (${fx(pedBase)}) · melhor dia do ciclo ${fx(pedTeto)}</p></div>
-  <div class="card kpi"><p class="lbl">Pedido médio necessário</p><p class="val">${brl(pmS,2)}</p><p class="kl">${tg(vr(pmS,pmBase))} sobre os últimos ${ult.length} dias úteis (${brl(pmBase,2)}) · melhor dia do ciclo ${brl(pmTeto,2)}${acima>1?` · <b class="c-bad">${kbrl(acima)} além do melhor dia do ciclo</b>`:''}</p></div>
-  <div class="card kpi"><p class="lbl">Atividade do ciclo</p><p class="val ${cs.gap>=0?'c-ok':'c-bad'}">${pct(atv)}</p><p class="kl">deveria estar ${pct(nec)} · <span class="stt ${st}">${stt} ${pp(atv-nec)}</span></p></div>
-  <div class="card kpi"><p class="lbl">Ativar hoje para ficar no ritmo</p><p class="val">${fx(sum(ps.flatMap(x=>V.papeis.map(q=>cel(x,q).need))))}</p><p class="kl">${cs.hoje?`${fx(cs.hoje)} já ativaram hoje · `:''}faltam ${fx(falta)} para a meta (${pct(meta,0)}) · ${fx(falta/Math.max(1,V.nDias-D))} por dia até ${ddm(dataDia(V.nDias))}</p></div>`;
+  <div class="card kpi st-${ok?'ok':'bad'}"><p class="lbl">% da meta <span class="d1">D-1 · até ${ddm(dataDia(D))}</span></p><p class="val ${ok?'c-ok':'c-bad'}">${pct(at,1)}</p>
+   ${chip(ok?'ok':'bad',`Deveria estar ${pct(esp,1)}`,ok?'trending-up':'trending-down')}
+   <div class="prog"><i style="width:${Math.min(100,at*100)}%;background:${ok?'var(--primary)':'var(--destructive)'}"></i><b style="left:${esp*100}%"></b></div>
+   <p class="kl"><b>Meta do mês ${kbrl(metaMes)}</b></p></div>
+  <div class="card kpi st-${stP}"><p class="lbl">Projeção</p><p class="val ${stP==='ok'?'c-ok':stP==='warn'?'c-warn':'c-bad'}">${pct(proj)}</p>
+   ${chip(stP,stP==='ok'?'Fecha acima':stP==='warn'?'No limite':'Fecha abaixo',stP==='ok'?'circle-check':'triangle-alert')}</div>
+  <div class="card kpi hero"><div class="top"><p class="lbl">Meta de hoje · ${ddm(dataDia(H))}</p>${chip(recup>1?'bad':'ok',recup>1?'Recuperar':'No ritmo',recup>1?'alarm-clock':'circle-check')}</div>
+   <p class="val">${kbrl(metaDia)} <small class="hsub">${fx(pedS)} pedidos</small></p>
+   ${realHoje?`<p class="hreal">Realizado até agora: <b>${kbrl(realHoje)}</b> · ${pct(metaDia?realHoje/metaDia:0)} do objetivo</p>`:''}
+   <p class="hnota hf"><span>Meta de hoje = meta diarizada + gap × peso de hoje nos dias que faltam (${pct(peso,1)})</span><b>${brl(metaDia)} = ${brl(metaOf)} + ${brl(recup)}</b>
+    <small>${gapR<0?`Gap até ontem: ${brl(-gapR)}`:`Sem gap: ${brl(gapR)} acima do deveria estar até ontem`}</small></p>
+   <div class="hgrid">
+    <div title="${fx(recompra)} de recompra (média dos últimos ${ult.length} dias úteis, sem as ativações) + ${fx(ativHoje)} ativações de hoje"><span>Pedidos necessários</span><b>${fx(pedS)}</b><small>${fx(recompra)} recompra + ${fx(ativHoje)} ativações</small></div>
+    <div><span>Pedido médio necessário</span><b>${brl(pmS)}</b><small>últimos dias ${brl(pmBase)}${acima>1?` · ${kbrl(acima)} além do melhor dia`:''}</small></div>
+    <div><span>Atividade do ciclo</span><b>${pct(atv)}</b><small>deveria ${pct(nec)} · ${stt.toLowerCase()} ${pp(atv-nec)}</small></div>
+    <div><span>Ativar hoje</span><b>${fx(ativHoje)}</b><small>${cs.hoje?`${fx(cs.hoje)} já ativaram hoje`:'para ficar no ritmo'}</small></div>
+   </div></div>`;
 }
 
 // Atividade acumulada do ciclo (% da base) x ritmo da meta, para os PDVs do filtro (e um papel, se escolhido)
