@@ -500,6 +500,20 @@ td.hp{background:oklch(0.76 0.19 152 / .1)} td.hn{background:oklch(0.58 0.21 22 
 .ftag.f0{background:oklch(0.62 0.17 152)} .ftag.f1{background:oklch(0.7 0.16 75)} .ftag.f2{background:oklch(0.6 0.2 25)}
 details.nota summary{cursor:pointer;font-weight:700;color:var(--muted-fg)}
 details.nota[open] summary{margin-bottom:6px}
+.tleg{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--muted-fg);font-weight:600;border-top:1px solid var(--border)}
+.tleg span{display:inline-flex;align-items:center;gap:6px}
+.tplan td{vertical-align:middle}
+.abar{position:relative;height:10px;border-radius:999px;background:var(--muted);margin:2px 0 6px}
+.abar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;max-width:100%}
+.abar i.ok{background:oklch(0.68 0.17 152)} .abar i.bad{background:oklch(0.62 0.2 25)}
+.abar b{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--foreground)}
+.abar u{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px dashed var(--success-ink);margin-left:-1px}
+.asub{font-size:12px;color:var(--muted-fg)}
+.aplan{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.aplan b{font-family:var(--font-display);font-size:20px;font-weight:800;padding:4px 12px;border-radius:10px;background:color-mix(in oklch,var(--primary) 16%,transparent);color:var(--foreground);min-width:48px;text-align:center}
+.aplan small{font-size:11px;color:var(--muted-fg);margin-top:3px}
+.tleg .lg-b{display:inline-block;width:3px;height:14px;background:var(--foreground);border-radius:2px}
+.tleg .lg-u{display:inline-block;width:0;height:14px;border-left:2px dashed var(--success-ink)}
 .kpi .kl{font-size:12px;color:var(--muted-fg);margin-top:8px}
 .kpi.hero .top{display:flex;justify-content:space-between;align-items:center}
 .hnota.hf{display:flex;flex-direction:column;gap:2px}
@@ -916,26 +930,29 @@ function vHoje(ps){
  const linhasP=V.papeis.map(q=>{const c=soma(ps.map(x=>cel(x,q)));return{q,c}}).filter(r=>r.c.b>0);
  const tp=soma(linhasP.map(r=>r.c));
  const pdvRows=ps.map(x=>{const c=soma(V.papeis.map(q=>cel(x,q)));const s=sug.porPdv[x.id]||{};return{x,c,s,tot:sum(Object.values(s))}}).sort((a,b)=>b.tot-a.tot||a.c.gap-b.c.gap);
+ const linhasO=[...linhasP].sort((a,b)=>(sug.porP[b.q]||0)-(sug.porP[a.q]||0)||a.c.gap-b.c.gap);
+ const barra=(c,q)=>{const at=c.b?c.real/c.b:0,de=c.b?c.necD/c.b:0,mt=q?V.metaPapel[q]:(c.b?c.meta/c.b:0),ok=c.gap>=0;
+  return `<div class="abar"><i class="${ok?'ok':'bad'}" style="width:${(at*100).toFixed(1)}%"></i><b style="left:${(de*100).toFixed(1)}%" title="deveria hoje ${pct(de)}"></b><u style="left:${(Math.min(1,mt)*100).toFixed(1)}%" title="meta do ciclo ${pct(mt)}"></u></div>
+   <p class="asub"><b class="${ok?'c-ok':'c-bad'}">${pct(at)}</b> · deveria ${pct(de)} · meta ${pct(mt,0)}</p>`};
+ const ativ=(n,h)=>`<div class="aplan"><b>${n?fx(n):'—'}</b><small>${h?`${fx(h)} já hoje`:'&nbsp;'}</small></div>`;
  $('view').innerHTML=`<section class="sec">
-  <div class="plan-hd"><div><h2>Direcional de atividade · ${ddm(dataDia(V.H))}</h2><p>Dia ${V.H} de ${V.nDias} do ciclo ${esc(V.ciclo)} · ativos contados até ${ddm(dataDia(V.D))} (D-1) · meta de cada papel e curva de ritmo do ciclo 17/2025</p></div></div>
-  <div class="card chart"><div class="card-hd"><div><h2>Atividade acumulada do ciclo</h2><p>% da base que já comprou no ciclo, dia a dia, contra o ritmo da meta · segue os filtros da página</p></div>
+  <div class="card"><div class="dirhd"><div><h2 style="font-size:18px">Plano de ativação · ${ddm(dataDia(V.H))}</h2><p class="mf" style="font-size:13px">Quanto ativar hoje em cada papel para ficar no ritmo</p></div>
+   <div class="fld"><label for="tT">Planejado hoje</label><input id="tT" class="tinp" type="number" min="0" step="10" value="${T}"><button class="btn ghost sm" type="button" id="tReset" title="Voltar para a necessidade do dia">${ic('rotate-ccw')}${fx(need)}</button></div></div>
+   <div class="tw"><table class="tplan"><thead><tr><th>Papel</th><th style="min-width:260px">Atividade do ciclo</th><th class="r">Gap</th><th class="r">Ativar hoje</th></tr></thead><tbody>
+   ${linhasO.map(({q,c})=>{const [st,stt]=status(c.gap,c.necD);return `<tr><td><p class="nm">${esc(q)}</p><p class="sub">${fx(c.real)} de ${fx(c.b)} · <span class="stt ${st}">${stt}</span></p></td>
+    <td>${barra(c,q)}</td><td class="r tnum"><b class="${c.gap>=0?'c-ok':'c-bad'}">${sg(c.gap)}</b></td><td class="r">${ativ(sug.porP[q]||0,c.hoje)}</td></tr>`}).join('')}
+   </tbody><tfoot><tr><td><p class="nm">Total</p><p class="sub">${fx(tp.real)} de ${fx(tp.b)}</p></td><td>${barra(tp)}</td><td class="r tnum"><b class="${tp.gap>=0?'c-ok':'c-bad'}">${sg(tp.gap)}</b></td><td class="r">${ativ(sum(Object.values(sug.porP)),tp.hoje)}</td></tr></tfoot></table></div>
+   <div class="tleg" style="padding:12px 20px"><span><i class="lg-b"></i>deveria hoje</span><span><i class="lg-u"></i>meta do ciclo</span></div></div>
+  <div class="card"><div class="card-hd"><div><h2>Por PDV / ER</h2><p>Ativações de hoje divididas pelos papéis com atraso</p></div><span class="icchip t-accent">${ic('map-pin')}</span></div>
+   <div class="tw tall"><table class="tplan"><thead><tr><th>PDV / ER</th><th style="min-width:220px">Atividade do ciclo</th><th class="r">Gap</th><th class="r">Ativar hoje</th><th>Por papel</th></tr></thead><tbody>
+   ${pdvRows.map(({x,c,s,tot})=>`<tr><td><p class="nm">${esc(x.nome)}</p><p class="sub">${esc(x.id)} · ${esc(x.praca)}</p></td>
+    <td>${barra(c)}</td><td class="r tnum"><b class="${c.gap>=0?'c-ok':'c-bad'}">${sg(c.gap)}</b></td><td class="r">${ativ(tot,c.hoje)}</td>
+    <td style="white-space:normal;min-width:220px">${tot?V.papeis.filter(q=>s[q]).sort((a,b)=>s[b]-s[a]).map(q=>`<span class="pch">${esc(q.replace(' GB',''))} <b>${fx(s[q])}</b></span>`).join(''):'<span class="stt ok">no ritmo</span>'}</td></tr>`).join('')}
+   </tbody></table></div></div>
+  <div class="card chart"><div class="card-hd"><div><h2>Atividade acumulada do ciclo</h2><p>% da base que já comprou × ritmo da meta</p></div>
    <div class="fld" style="flex-direction:row;align-items:center;gap:8px"><label for="gPap">Papel</label><select id="gPap"><option value="">Todos</option>${V.papeis.map(q=>`<option ${q===S.gpap?'selected':''}>${esc(q)}</option>`).join('')}</select></div></div>
    <div class="pad">${graficoAcum(ps)}</div></div>
-  <div class="card"><div class="dirhd"><div><h2 style="font-size:18px">Sugestão de ativação por papel</h2><p class="mf" style="font-size:14px">Quanto ativar hoje em cada papel para fechar o dia no ritmo da meta</p></div>
-   <div class="fld"><label for="tT">Ativações planejadas hoje</label><input id="tT" class="tinp" type="number" min="0" step="50" value="${T}"><button class="btn ghost sm" type="button" id="tReset" title="Voltar para a necessidade do dia">${ic('rotate-ccw')}${fx(need)}</button></div></div>
-   <div class="tw"><table><thead><tr><th>Papel</th><th class="r">Base</th><th class="r">Ativos</th><th class="r">Atividade</th><th class="r">Meta do ciclo</th><th class="r">Deveria hoje</th><th class="r">Gap</th><th class="r">Ativar hoje</th><th class="r">Já ativaram hoje</th></tr></thead><tbody>
-   ${linhasP.map(({q,c})=>{const [st,stt]=status(c.gap,c.necD);return `<tr><td><p class="nm">${esc(q)}</p><p class="sub"><span class="stt ${st}">${stt}</span></p></td><td class="r tnum">${fx(c.b)}</td><td class="r tnum">${fx(c.real)}</td>
-    <td class="r tnum"><b>${pct(c.real/c.b)}</b></td><td class="r tnum">${pct(V.metaPapel[q],1)}${V.metasFixas[q]?' <span class="mf">(fixa)</span>':''}</td><td class="r tnum">${pct(c.necD/c.b)}</td>
-    <td class="r tnum"><b class="${c.gap>=0?'c-ok':'c-bad'}">${sg(c.gap)}</b></td><td class="r tnum"><b style="font-size:16px">${fx(sug.porP[q]||0)}</b></td><td class="r tnum">${fx(c.hoje)}</td></tr>`}).join('')}
-   </tbody><tfoot><tr><td><p class="nm">Total</p></td><td class="r tnum"><b>${fx(tp.b)}</b></td><td class="r tnum"><b>${fx(tp.real)}</b></td><td class="r tnum"><b>${pct(tp.b?tp.real/tp.b:0)}</b></td><td class="r tnum"><b>${pct(tp.b?tp.meta/tp.b:0)}</b></td><td class="r tnum"><b>${pct(tp.b?tp.necD/tp.b:0)}</b></td><td class="r tnum"><b class="${tp.gap>=0?'c-ok':'c-bad'}">${sg(tp.gap)}</b></td><td class="r tnum"><b style="font-size:16px">${fx(sum(Object.values(sug.porP)))}</b></td><td class="r tnum"><b>${fx(tp.hoje)}</b></td></tr></tfoot></table></div></div>
-  <div class="card"><div class="card-hd"><div><h2>Sugestão por PDV / ER e papel</h2><p>Esforço do dia de cada PDV, já dividido pelos papéis com atraso · papel no ritmo não recebe sugestão</p></div><span class="icchip t-accent">${ic('map-pin')}</span></div>
-   <div class="tw tall"><table><thead><tr><th>PDV / ER</th><th class="r">Atividade</th><th class="r">Deveria hoje</th><th class="r">Gap</th><th class="r">Ativar hoje</th><th>Por papel</th></tr></thead><tbody>
-   ${pdvRows.map(({x,c,s,tot})=>`<tr><td><p class="nm">${esc(x.id)} · ${esc(x.nome)}</p><p class="sub">${esc(x.praca)} · GVO ${esc(x.gvo)}</p></td>
-    <td class="r tnum"><b>${pct(c.b?c.real/c.b:0)}</b></td><td class="r tnum">${pct(c.b?c.necD/c.b:0)}</td><td class="r tnum"><b class="${c.gap>=0?'c-ok':'c-bad'}">${sg(c.gap)}</b></td>
-    <td class="r tnum"><b style="font-size:16px">${tot?fx(tot):'—'}</b></td>
-    <td style="white-space:normal;min-width:240px">${tot?V.papeis.filter(q=>s[q]).sort((a,b)=>s[b]-s[a]).map(q=>`<span class="pch">${esc(q)} <b>${fx(s[q])}</b></span>`).join(''):'<span class="mf">no ritmo em todos os papéis</span>'}</td></tr>`).join('')}
-   </tbody></table></div></div>
-  <p class="nota">Ativo = revendedor da base (0 a 6 ciclos sem comprar) com pedido não cancelado do ciclo ${esc(V.ciclo)}, no dia do 1º faturamento. Meta do ciclo: ${pct(V.metaPct,0)} da base, dividida por papel (Diamante, Esmeralda e Rubi com meta fixa; os demais pelo espaço de base ainda não ativada). Deveria hoje = meta × curva de ritmo do papel. Ativar hoje = o que falta para fechar ${ddm(dataDia(V.H))} no ritmo; ao mudar as ativações planejadas, o número é redistribuído pela necessidade de cada papel e PDV, até o limite de quem ainda não comprou.</p>
+  <details class="nota"><summary>Como ler</summary>Ativo = revendedor da base (0 a 6 ciclos sem comprar) com pedido do ciclo ${esc(V.ciclo)}, contado no dia do 1º faturamento. Meta do ciclo ${pct(V.metaPct,0)} da base, dividida por papel (Diamante, Esmeralda e Rubi com meta fixa). Deveria hoje = meta × curva de ritmo do papel. Ativar hoje = o que falta para fechar o dia no ritmo; mudando o planejado, o número é redistribuído pela necessidade de cada papel e PDV.</details>
  </section>`;
  const t=$('tT');t.addEventListener('change',()=>{const v=Math.max(0,Math.round(+t.value||0));S.T=v===need?null:v;render()});
  $('tReset').onclick=()=>{S.T=null;render()};
