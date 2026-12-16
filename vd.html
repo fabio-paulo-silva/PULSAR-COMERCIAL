@@ -502,6 +502,22 @@ details.nota summary{cursor:pointer;font-weight:700;color:var(--muted-fg)}
 details.nota[open] summary{margin-bottom:6px}
 .tleg{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--muted-fg);font-weight:600;border-top:1px solid var(--border)}
 .tleg span{display:inline-flex;align-items:center;gap:6px}
+.pdvmain{border:2px solid color-mix(in oklch,var(--primary) 55%,transparent);box-shadow:0 6px 24px -12px color-mix(in oklch,var(--primary) 60%,transparent)}
+.pdvtot{display:flex;flex-direction:column;align-items:flex-end;line-height:1}.pdvtot small{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted-fg)}
+.pdvtot b{font-family:var(--font-display);font-size:34px;font-weight:800;margin-top:4px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;padding:16px 20px 20px;max-height:760px;overflow:auto}
+.pcard{border:1px solid var(--border);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;background:var(--card)}
+.pcard.ok{opacity:.75}
+.pc-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.pc-hd .nm{font-size:15px;font-weight:800}
+.pc-n{display:flex;flex-direction:column;align-items:center;line-height:1;padding:8px 12px;border-radius:12px;background:color-mix(in oklch,var(--primary) 18%,transparent);min-width:72px}
+.pcard.ok .pc-n{background:color-mix(in oklch,var(--success-ink) 14%,transparent);color:var(--success-ink)}
+.pc-n b{font-family:var(--font-display);font-size:26px;font-weight:800}.pc-n small{font-size:10px;font-weight:700;color:var(--muted-fg);margin-top:3px;text-transform:uppercase}
+.pc-pap{display:flex;flex-direction:column;gap:4px}
+.pp{display:grid;grid-template-columns:78px 1fr 28px;align-items:center;gap:8px;font-size:12.5px}
+.pp span{font-weight:600}.pp b{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.pp i{height:8px;border-radius:999px;background:var(--muted);overflow:hidden}.pp em{display:block;height:100%;border-radius:999px;background:oklch(0.62 0.2 25)}
+.pc-ft{font-size:12px;color:var(--muted-fg);border-top:1px dashed var(--border);padding-top:6px}.pc-ft span{font-weight:800}
 .tplan td{vertical-align:middle}
 .abar{position:relative;height:10px;border-radius:999px;background:var(--muted);margin:2px 0 6px}
 .abar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;max-width:100%}
@@ -936,19 +952,20 @@ function vHoje(ps){
    <p class="asub"><b class="${ok?'c-ok':'c-bad'}">${pct(at)}</b> · deveria ${pct(de)} · meta ${pct(mt,0)}</p>`};
  const ativ=(n,h)=>`<div class="aplan"><b>${n?fx(n):'—'}</b><small>${h?`${fx(h)} já hoje`:'&nbsp;'}</small></div>`;
  $('view').innerHTML=`<section class="sec">
-  <div class="card"><div class="dirhd"><div><h2 style="font-size:18px">Plano de ativação · ${ddm(dataDia(V.H))}</h2><p class="mf" style="font-size:13px">Quanto ativar hoje em cada papel para ficar no ritmo</p></div>
+  <div class="card pdvmain"><div class="dirhd"><div><h2 style="font-size:20px">Quem precisa ativar hoje · ${ddm(dataDia(V.H))}</h2><p class="mf" style="font-size:13px">Por PDV / ER, já dividido pelos papéis com atraso</p></div>
+   <div class="pdvtot"><small>Total a ativar</small><b>${fx(sum(Object.values(sug.porP)))}</b></div></div>
+   <div class="pgrid">${pdvRows.map(({x,c,s,tot})=>{const ok=c.gap>=0,mx=Math.max(1,...Object.values(s));return `<div class="pcard ${tot?'':'ok'}">
+    <div class="pc-hd"><div><p class="nm">${esc(x.nome)}</p><p class="sub">${esc(x.id)} · ${esc(x.praca)} · ${esc(x.gvo)}</p></div><div class="pc-n"><b>${tot?fx(tot):'✓'}</b><small>${tot?'ativar hoje':'no ritmo'}</small></div></div>
+    ${barra(c)}
+    <div class="pc-pap">${tot?V.papeis.filter(q=>s[q]).sort((a,b)=>s[b]-s[a]).map(q=>`<div class="pp"><span>${esc(q.replace(' GB',''))}</span><i><em style="width:${(s[q]/mx*100).toFixed(0)}%"></em></i><b>${fx(s[q])}</b></div>`).join(''):'<p class="mf" style="font-size:12px">Todos os papéis no ritmo</p>'}</div>
+    <p class="pc-ft"><span class="${ok?'c-ok':'c-bad'}">Gap ${sg(c.gap)}</span>${c.hoje?` · ${fx(c.hoje)} já ativaram hoje`:''}</p></div>`}).join('')}</div></div>
+  <div class="card"><div class="dirhd"><div><h2 style="font-size:18px">Por papel</h2><p class="mf" style="font-size:13px">Quanto ativar hoje em cada papel para ficar no ritmo</p></div>
    <div class="fld"><label for="tT">Planejado hoje</label><input id="tT" class="tinp" type="number" min="0" step="10" value="${T}"><button class="btn ghost sm" type="button" id="tReset" title="Voltar para a necessidade do dia">${ic('rotate-ccw')}${fx(need)}</button></div></div>
    <div class="tw"><table class="tplan"><thead><tr><th>Papel</th><th style="min-width:260px">Atividade do ciclo</th><th class="r">Gap</th><th class="r">Ativar hoje</th></tr></thead><tbody>
    ${linhasO.map(({q,c})=>{const [st,stt]=status(c.gap,c.necD);return `<tr><td><p class="nm">${esc(q)}</p><p class="sub">${fx(c.real)} de ${fx(c.b)} · <span class="stt ${st}">${stt}</span></p></td>
     <td>${barra(c,q)}</td><td class="r tnum"><b class="${c.gap>=0?'c-ok':'c-bad'}">${sg(c.gap)}</b></td><td class="r">${ativ(sug.porP[q]||0,c.hoje)}</td></tr>`}).join('')}
    </tbody><tfoot><tr><td><p class="nm">Total</p><p class="sub">${fx(tp.real)} de ${fx(tp.b)}</p></td><td>${barra(tp)}</td><td class="r tnum"><b class="${tp.gap>=0?'c-ok':'c-bad'}">${sg(tp.gap)}</b></td><td class="r">${ativ(sum(Object.values(sug.porP)),tp.hoje)}</td></tr></tfoot></table></div>
    <div class="tleg" style="padding:12px 20px"><span><i class="lg-b"></i>deveria hoje</span><span><i class="lg-u"></i>meta do ciclo</span></div></div>
-  <div class="card"><div class="card-hd"><div><h2>Por PDV / ER</h2><p>Ativações de hoje divididas pelos papéis com atraso</p></div><span class="icchip t-accent">${ic('map-pin')}</span></div>
-   <div class="tw tall"><table class="tplan"><thead><tr><th>PDV / ER</th><th style="min-width:220px">Atividade do ciclo</th><th class="r">Gap</th><th class="r">Ativar hoje</th><th>Por papel</th></tr></thead><tbody>
-   ${pdvRows.map(({x,c,s,tot})=>`<tr><td><p class="nm">${esc(x.nome)}</p><p class="sub">${esc(x.id)} · ${esc(x.praca)}</p></td>
-    <td>${barra(c)}</td><td class="r tnum"><b class="${c.gap>=0?'c-ok':'c-bad'}">${sg(c.gap)}</b></td><td class="r">${ativ(tot,c.hoje)}</td>
-    <td style="white-space:normal;min-width:220px">${tot?V.papeis.filter(q=>s[q]).sort((a,b)=>s[b]-s[a]).map(q=>`<span class="pch">${esc(q.replace(' GB',''))} <b>${fx(s[q])}</b></span>`).join(''):'<span class="stt ok">no ritmo</span>'}</td></tr>`).join('')}
-   </tbody></table></div></div>
   <div class="card chart"><div class="card-hd"><div><h2>Atividade acumulada do ciclo</h2><p>% da base que já comprou × ritmo da meta</p></div>
    <div class="fld" style="flex-direction:row;align-items:center;gap:8px"><label for="gPap">Papel</label><select id="gPap"><option value="">Todos</option>${V.papeis.map(q=>`<option ${q===S.gpap?'selected':''}>${esc(q)}</option>`).join('')}</select></div></div>
    <div class="pad">${graficoAcum(ps)}</div></div>
