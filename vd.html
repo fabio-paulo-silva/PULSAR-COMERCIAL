@@ -488,6 +488,7 @@ td.hp{background:oklch(0.76 0.19 152 / .1)} td.hn{background:oklch(0.58 0.21 22 
 .gtag{font-weight:800;font-size:13px;padding:3px 10px;border-radius:999px;background:color-mix(in oklch,var(--gc) 18%,transparent);color:var(--gc)}
 .gdesc{font-size:12.5px;color:var(--muted-fg);font-weight:600}
 .gnum{font-family:var(--font-display);font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.gsub{font-size:13px;color:var(--muted-fg);margin:-2px 0 8px}.gsub b{color:var(--foreground);font-weight:800}
 .gnum small{font-size:13px;font-weight:600;color:var(--muted-fg);margin-left:6px;font-family:var(--font-sans)}
 .gbar{height:8px;border-radius:999px;background:var(--muted);overflow:hidden}
 .gbar i{display:block;height:100%;background:var(--gc);border-radius:999px}
@@ -1046,13 +1047,15 @@ function vOportInat(ps){
  const cgG=(v,tc)=>{if(!v)return'background:var(--muted)';const a=Math.sqrt(v<0?v/(tc?tN:gN):v/(tc?tP:gP));return v<0?`background:oklch(0.58 0.21 22 / ${(.08+.8*a).toFixed(2)});color:${a>.6?'#fff':'inherit'}`:`background:oklch(0.72 0.17 152 / ${(.08+.55*a).toFixed(2)})`};
  const celGrp=(x,tc)=>!x.b?'<td class="z">—</td>':`<td class="${tc||''}" style="${cgG(x.tx-x.tr,tc)}" title="${fx(x.real)} de ${fx(x.b)} já compraram · praça ${pct(x.tr)} · ${fx(x.pool)} sem pedido">${pct(x.tx,0)}<small>praça ${pct(x.tr,0)} · ${fx(x.pool)} sem pedido</small></td>`;
  const totP=FX.map((f,j)=>sum(rows.map(r=>r.p[j]))),gT=[0,1,2].map(k=>{const b=sum(rows.map(r=>r.g[k].b)),re=sum(rows.map(r=>r.g[k].real));return{b,real:re,pool:sum(rows.map(r=>r.g[k].pool))}});
+ const recG=[0,1,2].map(k=>sum(cid.map(c=>sum(FX.map((f,j)=>FXG[j]===k?sum(Object.entries((c.i.pp||[])[j]||{}).map(([q,n])=>n*rpa(q,GK[k]))):0)))));
  const top=rows.flatMap(r=>FX.map((f,j)=>({c:r.c,f,n:r.p[j],g:r.g[FXG[j]]}))).filter(o=>o.n>0&&(REC||o.g.tx<o.g.tr-.005)).sort((a,b)=>b.n-a.n).slice(0,8);
  const th=q=>`<th class="hs${S.ordCol===q?' on':''}" data-ordcol="${q}" title="Ordenar: clique de novo para inverter">${q==='TOTAL'?'Total':q} <span class="ar">${S.ordCol===q?(S.ordDir<0?'▼':'▲'):'↕'}</span></th>`;
  $('view').innerHTML=`<section class="sec">
   ${vtool(`${cid.length} cidades · pedidos até ${ddm(dataDia(D))}`)}
   <div class="gcards">${[0,1,2].map(k=>{const g=gT[k],tx=g.b?g.real/g.b:0;return `<div class="card gcard g${k}">
    <div class="gtop"><span class="gtag">${GRN[k]}</span><span class="gdesc">${GRD[k]}</span></div>
-   <p class="gnum">${fx(g.pool)}<small>sem pedido</small></p>
+   <p class="gnum">${brlK(recG[k])}<small>potencial</small></p>
+   <p class="gsub"><b>${fx(g.pool)}</b> revendedores sem pedido</p>
    <div class="gbar"><i style="width:${Math.min(100,tx*100).toFixed(1)}%"></i></div>
    <p class="gft"><b>${pct(tx)}</b> já comprou · ${fx(g.real)} de ${fx(g.b)}</p></div>`}).join('')}</div>
   ${top.length?`<div class="card"><div class="card-hd"><div><h2>Por onde começar</h2><p>${REC?'Maior receita em potencial (sem pedido × RPA)':'Mais revendedores sem pedido, em cidades abaixo da praça'}</p></div><span class="icchip t-accent">${ic('target')}</span></div>
