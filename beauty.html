@@ -435,6 +435,8 @@ function aplicarDesafio(){const f=fatorMeta();for(const c of ['varejo','vd','hub
   for(const ls of Object.values(g)){ls.sort((a,b)=>a.dia<b.dia?-1:1);const mg=metaComGap(ls.map(l=>[l.dia,l.meta,l.real]));ls.forEach(l=>{l.meta=mg[l.dia]})}}
  document.querySelectorAll('[data-gap]').forEach(b=>b.classList.toggle('on',(b.dataset.gap==='1')===S.gap));$('gapBox').hidden=S.visao==='mes';$('hDesafio').hidden=!NIVEL_META;$('hDesafioTxt').textContent=NIVEIS_META[NIVEL_META].t;$('fMeta').value=String(NIVEL_META)}
 let B=null;const S={quadC:'',gap:true,sel:new Set(),multi:false,mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',cons:'',rk:'gvo',ord:{}};
+// ?canal=vd (botão do Plano VD) abre direto na aba do canal
+{const qc=new URLSearchParams(location.search).get('canal');if(['total','varejo','vd','vddet','cons','hub'].includes(qc))S.canal=qc}
 
 // Indicadores: atingimento (<85% x vermelho, 85–99% amarelo, 100%+ verde) e comparação com a média do cluster
 const SINAL={ok:'<span class="sx ok" title="%T">'+ic('check')+'</span>',warn:'<span class="sx warn" title="%T">'+ic('minus')+'</span>',bad:'<span class="sx bad" title="%T">'+ic('x')+'</span>'};

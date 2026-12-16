@@ -743,6 +743,7 @@ dialog .hd h3{font-size:18px}
       <button class="btn ghost sm" type="button" id="fLimpar" style="align-self:flex-end"><i data-lucide="rotate-ccw"></i>Limpar</button>
     </div>
   </section>
+  <div class="kpitop"><a class="pulsebtn" id="lnkDia" href="beauty.html?canal=vd" title="Abrir o Acompanhamento Diário na aba VD"><span class="dot"></span><i data-lucide="gauge"></i>Acompanhamento do dia</a></div>
   <section class="kpis" id="kpis"></section>
   <nav class="card tabs" aria-label="Visões"><div class="in" id="tabs"></div></nav>
   <div id="view"></div>
@@ -938,6 +939,7 @@ function vOport(ps){
 
 function render(){
  fillFiltros();lembrar();
+ {const q=new URLSearchParams({canal:'vd'});if(S.pdv)q.set('loja',S.pdv);else{if(S.reg)q.set('reg',S.reg);if(S.praca)q.set('praca',S.praca);if(S.gvo)q.set('gvo',S.gvo)}$('lnkDia').href='beauty.html?'+q}
  const ps=pdvsF();
  kpis(ps);
  $('tabs').innerHTML=[['hoje','Hoje','zap'],['oport','Oportunidades','grid-3x3']].map(([id,l,i])=>`<button class="tab ${S.tab===id?'on':''}" data-tab="${id}">${ic(i)}<span>${l}</span></button>`).join('');
