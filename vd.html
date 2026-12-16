@@ -883,7 +883,7 @@ function cel(x,q){
  return{b,real,hoje,meta,necD,necH,need:Math.max(0,necH-real),pool:Math.max(0,b-real),gap:real-necD};
 }
 const soma=cs=>cs.reduce((t,c)=>{for(const k in c)t[k]=(t[k]||0)+c[k];return t},{});
-const status=(gap,nec)=>gap>=0?['ok','No ritmo']:gap>=-.05*nec?['lv','Leve atraso']:['at','Atrasado'];
+const status=(gap,nec)=>gap>=0?['ok','Acima da meta']:gap>=-.05*nec?['lv','Perto da meta']:['at','Abaixo da meta'];
 
 // Sugestão do dia (§9): T distribuído por papel pela necessidade; dentro do papel, pelos PDVs; teto = quem ainda não comprou
 function sugestao(ps,T){
