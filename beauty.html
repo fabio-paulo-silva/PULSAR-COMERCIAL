@@ -151,7 +151,9 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--muted)}
 .pulsebtn svg{width:19px;height:19px}
 @keyframes pulsaBtn{0%,100%{box-shadow:0 0 0 0 color-mix(in oklch,var(--primary) 65%,transparent);transform:scale(1)}30%{transform:scale(1.04)}60%{box-shadow:0 0 0 14px color-mix(in oklch,var(--primary) 0%,transparent);transform:scale(1)}}
 @keyframes pulsaDot{0%,100%{opacity:1;transform:scale(1);box-shadow:0 0 0 0 rgba(229,37,42,.7)}30%{transform:scale(1.25)}60%{opacity:.35;transform:scale(1);box-shadow:0 0 0 7px rgba(229,37,42,0)}}
-@media (prefers-reduced-motion:reduce){.pulsebtn,.pulsebtn .dot{animation:none}}
+.pulsebtn .novo{position:absolute;top:-11px;right:-14px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:#e11d48;color:#fff;box-shadow:0 0 0 2px var(--background);animation:piscaNovo 1.1s ease-in-out infinite}
+@keyframes piscaNovo{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.92)}}
+@media (prefers-reduced-motion:reduce){.pulsebtn,.pulsebtn .dot,.pulsebtn .novo{animation:none}}
 
 </style>
 <style>
@@ -385,7 +387,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
   </section>
   <nav class="tabs" id="tabs"></nav>
   <div id="aviso"></div>
-  <div class="kpitop"><a class="pulsebtn" href="index.html" title="Abrir o Painel do mês com o plano de hoje"><span class="dot"></span><i data-lucide="clipboard-list"></i>Plano do dia</a></div>
+  <div class="kpitop"><a class="pulsebtn" href="index.html" title="Abrir o Painel do mês com o plano de hoje"><span class="dot"></span><i data-lucide="clipboard-list"></i>Plano do dia<span class="novo">Novidade</span></a></div>
   <section class="kpis" id="kpis"></section>
   <div class="card pad" id="cardAcum">
     <div><h2 style="font-size:18px" id="tAcum">Receita acumulada × esperado</h2></div>
