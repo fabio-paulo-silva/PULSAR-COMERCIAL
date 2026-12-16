@@ -946,6 +946,7 @@ function kpis(ps){
  // Mês (como o Varejo): % da meta até ontem, deveria estar e projeção no ritmo
  const metaMes=sum(rs.map(r=>sum(r.meta))),mAc=sum(rs.map(r=>sum(r.meta.slice(0,dom-1)))),rAc=sum(rs.map(r=>sum(r.real.slice(0,dom-1))));
  const at=metaMes?rAc/metaMes:0,esp=metaMes?mAc/metaMes:0,proj=mAc?rAc/mAc:0,ok=at>=esp,stP=proj>=1?'ok':proj>=.96?'warn':'bad';
+ const gapPos=sum(rs.map(r=>Math.max(0,sum(r.meta.slice(0,dom-1))-sum(r.real.slice(0,dom-1))))),nAb=rs.filter(r=>sum(r.meta.slice(0,dom-1))-sum(r.real.slice(0,dom-1))>1).length;
  const gapR=rAc-mAc,recup=metaDia-metaOf,resto=sum(rs.map(r=>sum(r.meta.slice(dom-1)))),peso=resto?metaOf/resto:0;
  const chip=(s,txt,i)=>`<span class="ritmo ${s}">${ic(i)}${txt}</span>`;
  $('kpis').className='kpis';
@@ -959,8 +960,8 @@ function kpis(ps){
   <div class="card kpi hero"><div class="top"><p class="lbl">Meta de hoje · ${ddm(dataDia(H))}</p>${chip(recup>1?'bad':'ok',recup>1?'Recuperar':'No ritmo',recup>1?'alarm-clock':'circle-check')}</div>
    <p class="val">${kbrl(metaDia)} <small class="hsub">${fx(pedS)} pedidos</small></p>
    ${realHoje?`<p class="hreal">Realizado até agora: <b>${kbrl(realHoje)}</b> · ${pct(metaDia?realHoje/metaDia:0)} do objetivo</p>`:''}
-   <p class="hnota hf"><span>Meta de hoje = meta diarizada + gap × peso de hoje nos dias que faltam (${pct(peso,1)})</span><b>${brl(metaDia)} = ${brl(metaOf)} + ${brl(recup)}</b>
-    <small>${gapR<0?`Gap até ontem: ${brl(-gapR)}`:`Sem gap: ${brl(gapR)} acima do deveria estar até ontem`}</small></p>
+   <p class="hnota hf"><span>Meta de hoje = meta do dia + gap de cada ER distribuído pelos dias que faltam (igual ao Acompanhamento Diário)</span><b>${brl(metaDia)} = ${brl(metaOf)} + ${brl(recup)}</b>
+    <small>${gapPos>1?`Gap até ontem de ${fx(nAb)} ER${nAb>1?'s':''} abaixo da meta: ${brl(gapPos)}${gapR>0?` · no total o filtro está ${brl(gapR)} acima, mas o gap é contado ER por ER (quem está acima não compensa quem está abaixo)`:''}`:'Sem gap: todas as ERs no ritmo até ontem'}</small></p>
    <div class="hgrid">
     <div title="${fx(recompra)} de recompra (média dos últimos ${ult.length} dias úteis, sem as ativações) + ${fx(ativHoje)} ativações de hoje"><span>Pedidos necessários</span><b>${fx(pedS)}</b><small>${fx(recompra)} recompra + ${fx(ativHoje)} ativações</small></div>
     <div><span>Pedido médio necessário</span><b>${brl(pmS)}</b><small>últimos dias ${brl(pmBase)}${acima>1?` · ${kbrl(acima)} além do melhor dia`:''}</small></div>
