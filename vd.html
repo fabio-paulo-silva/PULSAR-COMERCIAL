@@ -488,6 +488,9 @@ td.hp{background:oklch(0.76 0.19 152 / .1)} td.hn{background:oklch(0.58 0.21 22 
 .gtag{font-weight:800;font-size:13px;padding:3px 10px;border-radius:999px;background:color-mix(in oklch,var(--gc) 18%,transparent);color:var(--gc)}
 .gdesc{font-size:12.5px;color:var(--muted-fg);font-weight:600}
 .gnum{font-family:var(--font-display);font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.gpp{width:100%;margin-top:10px;border-top:1px dashed var(--border);font-size:12px;border-collapse:collapse}
+.gpp th{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted-fg);font-weight:700;padding:8px 4px 4px;text-align:left}.gpp th.r,.gpp td.r{text-align:right}
+.gpp td{padding:3px 4px;font-variant-numeric:tabular-nums}.gpp .gq{display:inline-flex;align-items:center;gap:6px;font-weight:600}.gpp .papic{width:18px;height:18px}
 .gsub{font-size:13px;color:var(--muted-fg);margin:-2px 0 8px}.gsub b{color:var(--foreground);font-weight:800}
 .gnum small{font-size:13px;font-weight:600;color:var(--muted-fg);margin-left:6px;font-family:var(--font-sans)}
 .gbar{height:8px;border-radius:999px;background:var(--muted);overflow:hidden}
@@ -1015,6 +1018,7 @@ const brlK=v=>{const a=Math.abs(v),s=v<0?'−':'';return a>=1e6?`${s}R$ ${fx(a/1
 // RPA (receita por ativo no ciclo): papel × grupo de faixa; sem volume, cai para o papel, depois para o grupo
 const rpa=(q,g)=>{const R=V.rpa||{};return (R.papelGrp||{})[`${q}|${g}`]||(R.papel||{})[q]||(g&&(R.grp||{})[g])||R.total||0};
 const GK=['A1','A23','I46'];
+const rpaP=q=>((V.rpa||{}).papel||{})[q]||(V.rpa||{}).total||0;   // RPA do papel (receita por ativo no ciclo)
 const vtool=(info)=>`<div class="card vtool vtool2">
   <div class="vrow"><span class="vlab">${ic('layers')}Ver por</span><div class="seg2 big" role="group" aria-label="Ver por"><button class="${S.vis!=='inat'?'on':''}" data-vis="papel">${ic('medal')}Papel</button><button class="${S.vis==='inat'?'on':''}" data-vis="inat">${ic('hourglass')}Inatividade</button></div><p class="vinfo">${info}</p></div>
   <div class="vrow sub"><span class="vlab">${ic('corner-down-right')}Gap em</span><div class="seg2 big" role="group" aria-label="Gap em"><button class="${S.gm==='rec'?'on':''}" data-gm="rec">${ic('banknote')}Receita</button><button class="${S.gm==='rev'?'on':''}" data-gm="rev">${ic('users')}Revendedores</button><button class="${S.gm==='ativ'?'on':''}" data-gm="ativ">${ic('percent')}Atividade</button></div></div>
@@ -1026,7 +1030,7 @@ const FX=['A1','A2','A3','I4','I5','I6'],FXG=[0,1,1,2,2,2],GRN=['A1','A2–A3','
 function corVol(n,rk,inv){const a=rk?(inv?1-rk(n):rk(n)):0,d=a-.5,k=Math.min(1,Math.abs(d)/.5);return d<0?`background:oklch(0.72 0.17 152 / ${(.12+.55*k).toFixed(2)})`:`background:oklch(0.58 0.21 22 / ${(.12+.73*k).toFixed(2)});color:${k>.55?'#fff':'inherit'}`}
 function vOportInat(ps){
  const ids=new Set(ps.map(x=>x.id)),D=V.D,modo=S.gm==='ativ'?'grp':'pool',REC=S.gm==='rec';
- const vR=(c,j)=>REC?sum(Object.entries((c.i.pp||[])[j]||{}).map(([q,n])=>n*rpa(q,GK[FXG[j]]))):c.i.p[j];
+ const vR=(c,j)=>REC?sum(Object.entries((c.i.pp||[])[j]||{}).map(([q,n])=>n*rpaP(q))):c.i.p[j];
  const ref={};V.cidades.forEach(c=>{const r=ref[c.praca]=ref[c.praca]||[[0,0],[0,0],[0,0]];c.i.g.forEach((g,k)=>{r[k][0]+=g[0];r[k][1]+=g[1]})});
  const txR=(rf,k)=>rf[k][0]?rf[k][1]/rf[k][0]:0;
  const cid=V.cidades.filter(c=>c.pdvs.some(i=>ids.has(i)));
@@ -1047,7 +1051,10 @@ function vOportInat(ps){
  const cgG=(v,tc)=>{if(!v)return'background:var(--muted)';const a=Math.sqrt(v<0?v/(tc?tN:gN):v/(tc?tP:gP));return v<0?`background:oklch(0.58 0.21 22 / ${(.08+.8*a).toFixed(2)});color:${a>.6?'#fff':'inherit'}`:`background:oklch(0.72 0.17 152 / ${(.08+.55*a).toFixed(2)})`};
  const celGrp=(x,tc)=>!x.b?'<td class="z">—</td>':`<td class="${tc||''}" style="${cgG(x.tx-x.tr,tc)}" title="${fx(x.real)} de ${fx(x.b)} já compraram · praça ${pct(x.tr)} · ${fx(x.pool)} sem pedido">${pct(x.tx,0)}<small>praça ${pct(x.tr,0)} · ${fx(x.pool)} sem pedido</small></td>`;
  const totP=FX.map((f,j)=>sum(rows.map(r=>r.p[j]))),gT=[0,1,2].map(k=>{const b=sum(rows.map(r=>r.g[k].b)),re=sum(rows.map(r=>r.g[k].real));return{b,real:re,pool:sum(rows.map(r=>r.g[k].pool))}});
- const recG=[0,1,2].map(k=>sum(cid.map(c=>sum(FX.map((f,j)=>FXG[j]===k?sum(Object.entries((c.i.pp||[])[j]||{}).map(([q,n])=>n*rpa(q,GK[k]))):0)))));
+ // potencial de cada faixa = Σ papel (sem pedido do papel na faixa × RPA do papel)
+ const ppG=[0,1,2].map(k=>{const m={};cid.forEach(c=>FX.forEach((f,j)=>{if(FXG[j]!==k)return;Object.entries((c.i.pp||[])[j]||{}).forEach(([q,n])=>m[q]=(m[q]||0)+n)}));
+  return V.papeis.filter(q=>m[q]).map(q=>({q,n:m[q],r:rpaP(q),v:m[q]*rpaP(q)})).sort((a,b)=>b.v-a.v)});
+ const recG=ppG.map(l=>sum(l.map(x=>x.v)));
  const top=rows.flatMap(r=>FX.map((f,j)=>({c:r.c,f,n:r.p[j],g:r.g[FXG[j]]}))).filter(o=>o.n>0&&(REC||o.g.tx<o.g.tr-.005)).sort((a,b)=>b.n-a.n).slice(0,8);
  const th=q=>`<th class="hs${S.ordCol===q?' on':''}" data-ordcol="${q}" title="Ordenar: clique de novo para inverter">${q==='TOTAL'?'Total':q} <span class="ar">${S.ordCol===q?(S.ordDir<0?'▼':'▲'):'↕'}</span></th>`;
  $('view').innerHTML=`<section class="sec">
@@ -1057,13 +1064,16 @@ function vOportInat(ps){
    <p class="gnum">${brlK(recG[k])}<small>potencial</small></p>
    <p class="gsub"><b>${fx(g.pool)}</b> revendedores sem pedido</p>
    <div class="gbar"><i style="width:${Math.min(100,tx*100).toFixed(1)}%"></i></div>
-   <p class="gft"><b>${pct(tx)}</b> já comprou · ${fx(g.real)} de ${fx(g.b)}</p></div>`}).join('')}</div>
+   <p class="gft"><b>${pct(tx)}</b> já comprou · ${fx(g.real)} de ${fx(g.b)}</p>
+   <table class="gpp"><thead><tr><th>Papel</th><th class="r">Sem pedido</th><th class="r">RPA</th><th class="r">Potencial</th></tr></thead><tbody>
+   ${ppG[k].map(x=>`<tr><td><span class="gq">${papIc(x.q)}${esc(x.q.replace(' GB',''))}</span></td><td class="r">${fx(x.n)}</td><td class="r mf">${brl(x.r)}</td><td class="r"><b>${brlK(x.v)}</b></td></tr>`).join('')}
+   </tbody></table></div>`}).join('')}</div>
   ${top.length?`<div class="card"><div class="card-hd"><div><h2>Por onde começar</h2><p>${REC?'Maior receita em potencial (sem pedido × RPA)':'Mais revendedores sem pedido, em cidades abaixo da praça'}</p></div><span class="icchip t-accent">${ic('target')}</span></div>
    <div class="toplist">${top.map((o,i)=>{const d=o.g.tx-o.g.tr;return `<div class="topi"><span class="tr">${i+1}</span>
     <div class="tm"><p class="tn">${esc(o.c.n)} <span class="ftag f${FXG[FX.indexOf(o.f)]}">${o.f}</span></p>
      <p class="ts">já comprou <b class="c-bad">${pct(o.g.tx)}</b> · praça ${pct(o.g.tr)}</p></div>
     <div class="tv"><b>${vv(o.n)}</b><small>${REC?'potencial':'sem pedido'}</small></div></div>`}).join('')}</div></div>`:''}
-  <div class="card"><div class="card-hd"><div><h2>${modo==='pool'?(REC?'Receita em potencial · cidade × faixa':'Sem pedido · cidade × faixa'):'Atividade · cidade × praça'}</h2><p>${modo==='pool'?(REC?'Revendedores sem pedido × RPA do papel na faixa':'Revendedores que ainda não compraram no ciclo'):'% do grupo que já comprou · embaixo, a praça'}</p></div>
+  <div class="card"><div class="card-hd"><div><h2>${modo==='pool'?(REC?'Receita em potencial · cidade × faixa':'Sem pedido · cidade × faixa'):'Atividade · cidade × praça'}</h2><p>${modo==='pool'?(REC?'Revendedores sem pedido × RPA do papel':'Revendedores que ainda não compraram no ciclo'):'% do grupo que já comprou · embaixo, a praça'}</p></div>
    ${modo==='pool'?(REC?'<div class="hleg"><span>menor potencial</span><span class="bar" style="background:linear-gradient(90deg,oklch(0.58 0.21 22 / .85),oklch(0.58 0.21 22 / .12),oklch(0.72 0.17 152 / .12),oklch(0.72 0.17 152 / .67))"></span><span>maior potencial</span></div>':'<div class="hleg"><span>poucos</span><span class="bar" style="background:linear-gradient(90deg,oklch(0.72 0.17 152 / .67),oklch(0.72 0.17 152 / .12),oklch(0.58 0.21 22 / .12),oklch(0.58 0.21 22 / .85))"></span><span>muitos</span></div>'):'<div class="hleg"><span>abaixo da praça</span><span class="bar"></span><span>acima</span></div>'}</div>
    ${rows.length?`<div class="tw tall" style="max-height:70vh"><table class="hm"><thead><tr><th>Cidade</th>${cols.map(th).join('')}</tr></thead><tbody>
    ${rows.map(r=>`<tr><td><p class="nm">${esc(r.c.n)} <span class="mf" style="font-weight:500">${esc(r.c.uf)}</span></p><p class="sub">${esc(r.c.er)}${r.c.pdvs.length>1?' · todos os PDVs da praça':''}</p></td>${modo==='pool'?r.p.map((n,j)=>celPool(n,maxP,r.g[FXG[j]])).join('')+celPool(r.pool,maxT,r.t,'tc'):r.g.map(x=>celGrp(x)).join('')+celGrp(r.t,'tc')}</tr>`).join('')}
