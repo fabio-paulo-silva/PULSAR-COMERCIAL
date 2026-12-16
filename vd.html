@@ -1008,7 +1008,7 @@ function vHoje(ps){
   return `<td class="r tnum">${fx(c.b)}</td><td class="r tnum">${fx(c.real)}</td><td class="c"><span class="atp ${ok?'ok':'bad'}">${pct(at)}</span></td><td class="r tnum mf">${pct(de)}</td><td class="r tnum mf">${pct(mt,0)}</td>`};
  const ativ=(n,h)=>`<div class="aplan"><b>${n?fx(n):'—'}</b><small>${h?`${fx(h)} já hoje`:'&nbsp;'}</small></div>`;
  $('view').innerHTML=`<section class="sec">
-  <div class="card pdvmain"><div class="dirhd"><div><h2 style="font-size:20px">Quem precisa ativar hoje · ${ddm(dataDia(V.H))}</h2><p class="mf" style="font-size:13px">Por PDV / ER, já dividido pelos papéis com atraso</p></div>
+  <div class="card pdvmain"><div class="dirhd"><div><h2 style="font-size:20px">Qtd. de revendedores para ativar hoje · ${ddm(dataDia(V.H))}</h2><p class="mf" style="font-size:13px">Por PDV / ER, já dividido pelos papéis com atraso</p></div>
    <div class="pdvtot"><small>Rev. para ativar</small><b>${fx(sum(Object.values(sug.porP)))}</b></div></div>
    ${(()=>{const pt=q=>sum(pdvRows.map(r=>r.s[q]||0)),pc=V.papeis.filter(q=>pt(q)>0).sort((a,b)=>pt(b)-pt(a)),gmx=Math.max(1,...pdvRows.flatMap(r=>pc.map(q=>r.s[q]||0)));
     return `<div class="tw tall" style="max-height:640px"><table class="tmx"><thead><tr><th>PDV / ER</th><th class="c">Rev. para ativar</th><th class="c">Atividade</th><th class="r">Deveria</th><th class="r">Gap</th>${pc.map(q=>`<th class="c pcol" title="${esc(q)} · ${fx(pt(q))} para ativar">${papIc(q)}<span>${esc(q.replace(' GB',''))}</span></th>`).join('')}</tr></thead><tbody>
