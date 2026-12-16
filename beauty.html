@@ -579,6 +579,25 @@ function metasQtdTicket(ls,a){
  const fr=sum(rows.map(l=>l.esp||0))/(sum(rows.map(l=>l.meta||0))||1);
  return{c,q,tk,qR,tkR:qR?rR/qR:0,qEsp:q*fr,fr,falta:Math.max(0,M-q*tk),n:ult.length};
 }
+// Ativações do dia (VD): meta = quanto ativar no dia para ficar no ritmo da meta de atividade (mesma conta do Plano VD,
+// por PDV x papel: meta do papel x curva do dia - ativos até a véspera); realizado = revendedores da base com 1º pedido no dia.
+let VDA=null;
+function carregarVDA(){return fetch('data/vd.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.pdvs){VDA=j;if(B)render()}}).catch(()=>{})}
+function ativacoesDia(ls){
+ if(!VDA||!['vd','vddet'].includes(S.canal)||S.visao==='mes'||!umDia())return null;
+ const ini=new Date(VDA.inicio+'T12:00'),d=Math.round((new Date(S.dia+'T12:00')-ini)/864e5)+1;
+ if(d<1||d>VDA.nDias||d>VDA.H)return null;
+ // PDV com meta no diário segue o filtro do diário; PDV sem meta diária (ex.: ER nova) segue pelos dados do Plano VD
+ const noDia=new Set(B.vd.lojas.map(l=>l.id)),ids=new Set(B.vd.lojas.filter(passa).map(l=>l.id)),pr=S.praca.replace(/-\d$/,'');
+ const ps=VDA.pdvs.filter(x=>noDia.has(x.id)?ids.has(x.id):!(S.reg&&x.regional!==S.reg||S.praca&&x.praca!==pr||S.gcv&&x.gcv!==S.gcv||S.gvo&&x.gvo!==S.gvo||S.loja&&x.id!==S.loja));
+ if(!ps.length)return null;
+ let meta=0,real=0;
+ ps.forEach(x=>VDA.papeis.forEach(q=>{const b=(x.base||{})[q]||0,nv=(x.novos||{})[q]||[];if(!b)return;
+  const ante=sum(nv.slice(0,d-1)),mq=VDA.metaPapel[q]*b*VDA.curvaPapel[q][d];
+  meta+=Math.max(0,Math.round(mq)-ante);real+=nv[d-1]||0}));
+ const rows=ls.filter(l=>l.canal==='vd'),fr=d<VDA.H?1:sum(rows.map(l=>l.esp||0))/(sum(rows.map(l=>l.meta||0))||1);
+ return{meta,real,esp:meta*fr,parcial:fr<.999};
+}
 function kpis(a,ls){
  const por=c=>{const x=agg(ls.filter(l=>l.canal===c)),nm=c==='vd'?'VD':'Varejo';return x.meta?`${nm} ${kbrl(x.realM)} de ${kbrl(x.meta)} (${pct(x.at)})`:x.real?`${nm} ${kbrl(x.real)} (sem meta, fora do %)`:''};
  const semM=ls.filter(l=>l.canal==='hub'&&!(l.meta>0));
@@ -606,6 +625,8 @@ function kpis(a,ls){
     const okQ=m.qR>=m.qEsp,okT=m.tkR>=m.tk;
     return `<div class="card kpi bn"><p class="lbl">${nq} · meta ${fx(m.q)}</p><p class="val ${okQ?'c-ok':'c-bad'}">${fx(m.qR)}</p><p class="kl">${parcial?`deveria ter ${fx(m.qEsp)} até agora · `:''}${okQ?'batendo':'abaixo'}${m.falta>1?` · meta acima do melhor dia (${kbrl(m.falta)})`:''}</p></div>
     <div class="card kpi bn"><p class="lbl">${nt} · meta ${brl(m.tk,2)}</p><p class="val ${m.qR?(okT?'c-ok':'c-bad'):''}">${m.qR?brl(m.tkR,2):'—'}</p><p class="kl">${m.qR?(okT?'batendo':'abaixo')+` · ${m.tkR>=m.tk?'+':'−'}${brl(Math.abs(m.tkR-m.tk),2)} da meta`:'sem venda ainda'}</p></div>`})()}
+   ${(()=>{const v=ativacoesDia(ls);if(!v)return '';const ok=v.real>=v.esp;
+    return `<div class="card kpi bn" style="grid-column:1/-1"><p class="lbl">Ativações do dia · meta ${fx(v.meta)}</p><p class="val ${ok?'c-ok':'c-bad'}">${fx(v.real)}</p><p class="kl">${v.parcial?`deveria ter ${fx(v.esp)} até agora · `:''}${ok?'batendo':'abaixo'} · revendedores com 1º pedido do ciclo no dia</p></div>`})()}
   </div>`;
 }
 
@@ -1021,6 +1042,7 @@ fetch('data/dia_meses.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.jso
   .then(P=>PulsarUso.iniciar({pessoas:(P&&P.pessoas)||[],planilha:CONF.planilha||{url:'',chave:''},ambiente:CONF.ambiente,pagina:'beauty'}))
   .then(()=>registrarAcesso()).catch(()=>{});
  setInterval(()=>carregar(S.mes).then(k=>usar(k,true)).catch(()=>{}),5*60000);
+ carregarVDA();setInterval(carregarVDA,5*60000);
 }).catch(()=>{$('aviso').innerHTML='<div class="aviso">Ainda não há dados do acompanhamento diário. Rode o processar_dia.py.</div>'});
 </script>
 </body>
