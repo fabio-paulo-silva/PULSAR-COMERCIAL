@@ -764,12 +764,15 @@ dialog .hd h3{font-size:18px}
 
 
 /* ---- Plano VD ---- */
-.planosel{display:inline-flex;align-items:center;gap:4px;padding:5px;border-radius:999px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow-card)}
-.planosel b{font-size:12px;font-weight:700;color:var(--muted-fg);padding:0 8px 0 10px;text-transform:uppercase;letter-spacing:.04em}
-.planosel a{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:7px 16px;font-weight:800;font-size:14px;text-decoration:none;color:var(--muted-fg)}
+.planosel{display:inline-flex;align-items:center;gap:6px;padding:7px;border-radius:999px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow-card)}
+.planosel b{font-size:13px;font-weight:700;color:var(--muted-fg);padding:0 8px 0 10px;text-transform:uppercase;letter-spacing:.04em}
+.planosel a{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:11px 26px;font-weight:800;font-size:17px;text-decoration:none;color:var(--muted-fg);position:relative}
 .planosel a:hover{background:var(--muted);color:var(--foreground)}
 .planosel a.on{background:var(--primary);color:var(--primary-fg)}
-.planosel svg{width:16px;height:16px}
+.planosel svg{width:20px;height:20px}
+.planosel .novo{position:absolute;top:-11px;right:-8px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:#e11d48;color:#fff;box-shadow:0 0 0 2px var(--card);animation:piscaNovo 1.1s ease-in-out infinite}
+@keyframes piscaNovo{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.92)}}
+@media (prefers-reduced-motion:reduce){.planosel .novo{animation:none}}
 .kpi .kl{margin-top:8px;font-size:12px;color:var(--muted-fg)}
 .kpis.k3{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (min-width:1024px){.kpis.k3{grid-template-columns:repeat(5,minmax(0,1fr))}}
@@ -821,7 +824,7 @@ dialog .hd h3{font-size:18px}
 </header>
 
 <main class="wrap">
-  <div><nav class="planosel" aria-label="Plano"><b>Plano</b><a href="index.html"><i data-lucide="store"></i>Varejo</a><a class="on" href="vd.html" aria-current="page"><i data-lucide="truck"></i>VD</a></nav></div>
+  <div><nav class="planosel" aria-label="Plano"><b>Plano</b><a href="index.html"><i data-lucide="store"></i>Varejo</a><a class="on" href="vd.html" aria-current="page"><i data-lucide="truck"></i>VD<span class="novo">Novo</span></a></nav></div>
   <section class="card filter">
     <div class="row">
       <div class="fld"><label for="fReg">Regional</label><select id="fReg"></select></div>
