@@ -514,7 +514,10 @@ details.nota[open] summary{margin-bottom:6px}
 .pcard.ok .pc-n{background:color-mix(in oklch,var(--success-ink) 14%,transparent);color:var(--success-ink)}
 .pc-n b{font-family:var(--font-display);font-size:26px;font-weight:800}.pc-n small{font-size:10px;font-weight:700;color:var(--muted-fg);margin-top:3px;text-transform:uppercase}
 .pc-pap{display:flex;flex-direction:column;gap:4px}
-.pp{display:grid;grid-template-columns:78px 1fr 28px;align-items:center;gap:8px;font-size:12.5px}
+.papic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:color-mix(in oklch,var(--pc) 16%,transparent);color:var(--pc);flex:none}
+.papic svg.lucide{width:13px;height:13px;stroke-width:2.4}
+.pp span{display:inline-flex;align-items:center;gap:6px}
+.pp{display:grid;grid-template-columns:110px 1fr 28px;align-items:center;gap:8px;font-size:12.5px}
 .pp span{font-weight:600}.pp b{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
 .pp i{height:8px;border-radius:999px;background:var(--muted);overflow:hidden}.pp em{display:block;height:100%;border-radius:999px;background:oklch(0.62 0.2 25)}
 .pc-ft{font-size:12px;color:var(--muted-fg);border-top:1px dashed var(--border);padding-top:6px}.pc-ft span{font-weight:800}
@@ -816,6 +819,9 @@ dialog .hd h3{font-size:18px}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=(n,cls='')=>`<i data-lucide="${n}" class="${cls}"></i>`;
+// Ícone e cor de cada papel (segmentação)
+const PAPIC=[['diamante','gem','#38bdf8'],['esmeralda','gem','#10b981'],['rubi','gem','#e11d48'],['platina','crown','#64748b'],['ouro','medal','#d4a017'],['prata','medal','#94a3b8'],['bronze','medal','#b8733a'],['cobre','medal','#c2410c'],['revend','user','#7c3aed']];
+const papIc=q=>{const k=(q||'').toLowerCase(),x=PAPIC.find(p=>k.includes(p[0]))||['','circle','#94a3b8'];return `<span class="papic" style="--pc:${x[2]}">${ic(x[1])}</span>`};
 const sum=a=>a.reduce((s,x)=>s+(x||0),0);
 const nf0=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0});
 const fx=(v,d=0)=>(v==null||isNaN(v))?'—':new Intl.NumberFormat('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
@@ -957,12 +963,12 @@ function vHoje(ps){
    <div class="pgrid">${pdvRows.map(({x,c,s,tot})=>{const ok=c.gap>=0,mx=Math.max(1,...Object.values(s));return `<div class="pcard ${tot?'':'ok'}">
     <div class="pc-hd"><div><p class="nm">${esc(x.nome)}</p><p class="sub">${esc(x.id)} · ${esc(x.praca)} · ${esc(x.gvo)}</p></div><div class="pc-n"><b>${tot?fx(tot):'✓'}</b><small>${tot?'ativar hoje':'no ritmo'}</small></div></div>
     ${barra(c)}
-    <div class="pc-pap">${tot?V.papeis.filter(q=>s[q]).sort((a,b)=>s[b]-s[a]).map(q=>`<div class="pp"><span>${esc(q.replace(' GB',''))}</span><i><em style="width:${(s[q]/mx*100).toFixed(0)}%"></em></i><b>${fx(s[q])}</b></div>`).join(''):'<p class="mf" style="font-size:12px">Todos os papéis no ritmo</p>'}</div>
+    <div class="pc-pap">${tot?V.papeis.filter(q=>s[q]).sort((a,b)=>s[b]-s[a]).map(q=>`<div class="pp"><span>${papIc(q)}${esc(q.replace(' GB',''))}</span><i><em style="width:${(s[q]/mx*100).toFixed(0)}%"></em></i><b>${fx(s[q])}</b></div>`).join(''):'<p class="mf" style="font-size:12px">Todos os papéis no ritmo</p>'}</div>
     <p class="pc-ft"><span class="${ok?'c-ok':'c-bad'}">Gap ${sg(c.gap)}</span>${c.hoje?` · ${fx(c.hoje)} já ativaram hoje`:''}</p></div>`}).join('')}</div></div>
   <div class="card"><div class="dirhd"><div><h2 style="font-size:18px">Por papel</h2><p class="mf" style="font-size:13px">Quanto ativar hoje em cada papel para ficar no ritmo</p></div>
    <div class="fld"><label for="tT">Planejado hoje</label><input id="tT" class="tinp" type="number" min="0" step="10" value="${T}"><button class="btn ghost sm" type="button" id="tReset" title="Voltar para a necessidade do dia">${ic('rotate-ccw')}${fx(need)}</button></div></div>
    <div class="tw"><table class="tplan"><thead><tr><th>Papel</th><th style="min-width:260px">Atividade do ciclo</th><th class="r">Gap</th><th class="r">Ativar hoje</th></tr></thead><tbody>
-   ${linhasO.map(({q,c})=>{const [st,stt]=status(c.gap,c.necD);return `<tr><td><p class="nm">${esc(q)}</p><p class="sub">${fx(c.real)} de ${fx(c.b)} · <span class="stt ${st}">${stt}</span></p></td>
+   ${linhasO.map(({q,c})=>{const [st,stt]=status(c.gap,c.necD);return `<tr><td><p class="nm" style="display:flex;align-items:center;gap:8px">${papIc(q)}${esc(q)}</p><p class="sub">${fx(c.real)} de ${fx(c.b)} · <span class="stt ${st}">${stt}</span></p></td>
     <td>${barra(c,q)}</td><td class="r tnum"><b class="${c.gap>=0?'c-ok':'c-bad'}">${sg(c.gap)}</b></td><td class="r">${ativ(sug.porP[q]||0,c.hoje)}</td></tr>`}).join('')}
    </tbody><tfoot><tr><td><p class="nm">Total</p><p class="sub">${fx(tp.real)} de ${fx(tp.b)}</p></td><td>${barra(tp)}</td><td class="r tnum"><b class="${tp.gap>=0?'c-ok':'c-bad'}">${sg(tp.gap)}</b></td><td class="r">${ativ(sum(Object.values(sug.porP)),tp.hoje)}</td></tr></tfoot></table></div>
    <div class="tleg" style="padding:12px 20px"><span><i class="lg-b"></i>deveria hoje</span><span><i class="lg-u"></i>meta do ciclo</span></div></div>
@@ -1064,7 +1070,7 @@ function vOport(ps){
     <div class="tv"><b>${fx(-o.x.gap)}</b><small>abaixo do ritmo</small></div></div>`).join('')}</div></div>`:''}
   <div class="card"><div class="card-hd"><div><h2>Mapa de calor · cidade × papel</h2><p>${S.met==='gap'?'Ativos − deveria ter hoje (negativo = oportunidade); embaixo, atividade e base':'Atividade do ciclo; embaixo, quanto deveria estar hoje'} · cor pela distância do ritmo em p.p. (mais fraca em base pequena)</p></div>
    <div class="hleg"><span>atrasado</span><span class="bar"></span><span>acima</span></div></div>
-   ${rows.length?`<div class="tw tall" style="max-height:70vh"><table class="hm"><thead><tr><th>Cidade</th>${[...comp,'TOTAL'].map(q=>`<th class="hs${S.ordCol===q?' on':''}" data-ordcol="${esc(q)}" title="Ordenar por ${q==='TOTAL'?'Total':esc(q)} (${S.met==='gap'?'gap':'atividade %'}): clique de novo para inverter">${q==='TOTAL'?'Total':esc(q.replace(' GB',''))} <span class="ar">${S.ordCol===q?(S.ordDir<0?'▼':'▲'):'↕'}</span></th>`).join('')}</tr></thead><tbody>
+   ${rows.length?`<div class="tw tall" style="max-height:70vh"><table class="hm"><thead><tr><th>Cidade</th>${[...comp,'TOTAL'].map(q=>`<th class="hs${S.ordCol===q?' on':''}" data-ordcol="${esc(q)}" title="Ordenar por ${q==='TOTAL'?'Total':esc(q)} (${S.met==='gap'?'gap':'atividade %'}): clique de novo para inverter">${q==='TOTAL'?'Total':`<span style="display:inline-flex;align-items:center;gap:5px">${papIc(q)}${esc(q.replace(' GB',''))}</span>`} <span class="ar">${S.ordCol===q?(S.ordDir<0?'▼':'▲'):'↕'}</span></th>`).join('')}</tr></thead><tbody>
    ${rows.map(r=>`<tr><td><p class="nm">${esc(r.c.n)} <span class="mf" style="font-weight:500">${esc(r.c.uf)}</span></p><p class="sub">${esc(r.c.er)}${r.c.pdvs.length>1?' · todos os PDVs da praça':''}</p></td>${ix.map(i=>val(r.cs[i])).join('')}${val(r.t,'tc')}</tr>`).join('')}
    <tr class="tot"><td><p class="nm">Total · ${rows.length} cidades</p></td>${ix.map(i=>val(tot[i])).join('')}${val(TT,'tc')}</tr>
    </tbody></table></div>`:'<p class="empty pad">Nenhuma cidade para este filtro.</p>'}</div>
