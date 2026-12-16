@@ -1265,7 +1265,9 @@ function render(){
  const chip=(st,txt,i)=>`<span class="ritmo ${st}">${ic(i)}${txt}</span>`;
  // Boletos, BM, IPB e PM necessários hoje: mesma regra do "Garantir" de cada loja
  // (boletos até +30% sobre o mesmo dia da semana do ano passado; o resto no boleto médio)
- const nec=necessarioHoje(ls,a);
+ const nec=necessarioHoje(ls,a),hd=hojeDiario(ls);
+ if(hd&&hd.bm){const dv=dividirBM(hd.bm,a.ipb,a.pm);nec.bol=hd.bol;nec.bm=hd.bm;nec.ipb=dv.ipb;nec.pm=dv.pm}
+ const H0=hd?hd.hoje:a.hoje,MD=hd?hd.metaDia:a.metaHoje,RC=hd?hd.recup:a.recup;
  fillDias(ls);a.realRef=ehPassado()?realDia(ls):null;
  const nAA=a.aa.ok?a.aa.dAte:null;
  $('kpis').innerHTML=`
@@ -1276,11 +1278,12 @@ function render(){
    ${nAA!=null?`<p class="kl ky"><b class="${nAA>=0?'c-ok':'c-bad'}">${nAA>=0?'+':'−'}${fx(Math.abs(nAA)*100,1)}%</b> vs ${ANO-1}</p>`:''}</div>
   <div class="card kpi st-${stP} fade"><p class="lbl">Projeção</p><p class="val ${tone(a.proj>=1,a.proj>=.96)}">${pct(a.proj)}</p>
    ${chip(stP,stP==='ok'?'Fecha acima':stP==='warn'?'No limite':'Fecha abaixo',stP==='ok'?'circle-check':'triangle-alert')}</div>
-  <div class="card kpi hero fade"><div class="top"><p class="lbl">${ehPassado()?'Meta do dia':ehFuturo()?'Meta prevista':'Meta de hoje'} · ${dd(Math.min(TODAY,DAYS))}</p>${chip(a.recup>0?'bad':'ok',a.recup>0?'Recuperar':'No ritmo',a.recup>0?'alarm-clock':'circle-check')}</div>
-   <p class="val">${kbrl(a.hoje)} <small class="hsub">${fx(nec.bol)} boletos</small></p>
-   ${a.realRef!=null?`<p class="hreal">Realizado no dia: <b class="${a.realRef>=a.hoje?'c-ok':'c-bad'}">${kbrl(a.realRef)}</b> · ${pct(a.hoje?a.realRef/a.hoje:0)} do objetivo</p>`:''}
-   <p class="hnota hf"><span>Meta de hoje = meta diarizada + gap × peso de hoje nos dias que faltam (${pct(a.pesoHoje||0,1)})</span><b>${brl(a.hoje)} = ${brl(a.metaHoje)} + ${brl(a.recup)}</b>
-    <small>${a.gapR<0?`Gap até ontem: ${brl(-a.gapR)} × ${pct(a.pesoHoje||0,1)} = ${brl(a.recup)}`:`Sem gap: ${brl(a.gapR)} acima do deveria estar até ontem`}</small></p>
+  <div class="card kpi hero fade"><div class="top"><p class="lbl">${ehPassado()?'Meta do dia':ehFuturo()?'Meta prevista':'Meta de hoje'} · ${dd(Math.min(TODAY,DAYS))}</p>${chip(RC>1?'bad':'ok',RC>1?'Recuperar':'No ritmo',RC>1?'alarm-clock':'circle-check')}</div>
+   <p class="val">${kbrl(H0)} <small class="hsub">${fx(nec.bol)} boletos</small></p>
+   ${a.realRef!=null?`<p class="hreal">Realizado no dia: <b class="${a.realRef>=H0?'c-ok':'c-bad'}">${kbrl(a.realRef)}</b> · ${pct(H0?a.realRef/H0:0)} do objetivo</p>`:''}
+   ${hd?`<p class="hnota hf"><span>Meta de hoje = meta do dia + gap de cada loja distribuído pelos dias que faltam (igual ao Acompanhamento Diário)</span><b>${brl(H0)} = ${brl(MD)} + ${brl(RC)}</b>
+    <small>${hd.gap>0?`Gap até ontem das lojas abaixo da meta: ${brl(hd.gap)}`:'Sem gap: todas as lojas no ritmo até ontem'}</small></p>`:`<p class="hnota hf"><span>Meta de hoje = meta diarizada + gap × peso de hoje nos dias que faltam (${pct(a.pesoHoje||0,1)})</span><b>${brl(a.hoje)} = ${brl(a.metaHoje)} + ${brl(a.recup)}</b>
+    <small>${a.gapR<0?`Gap até ontem: ${brl(-a.gapR)} × ${pct(a.pesoHoje||0,1)} = ${brl(a.recup)}`:`Sem gap: ${brl(a.gapR)} acima do deveria estar até ontem`}</small></p>`}
    <div class="hgrid">
     <div><span>BM necessário</span><b>${brl(nec.bm)}</b></div>
     <div><span>IPB necessário</span><b>${fx(nec.ipb,2)}</b></div>
@@ -1691,6 +1694,30 @@ function decisao(l,forcar){
 }
 // Necessário hoje para o conjunto filtrado: soma dos boletos do "Garantir" de cada loja; BM = meta de hoje ÷ boletos;
 // IPB e PM dividem o BM na proporção atual do período
+// Meta de hoje igual à do Acompanhamento Diário: mesmo arquivo (data/dia_AAAA-MM.json), GAP calculado loja a loja
+// (meta acumulada até ontem − realizado, só quando falta, distribuído pelos dias que faltam pelo peso da meta de cada dia)
+// e a mesma regra de boletos × boleto médio (últimos 6 dias equivalentes, crescimento dividido pela raiz, teto no melhor dia).
+let DIAJ=null,DIAJ_K='';
+function carregarDia(){const k=`${ANO}-${String(MES+1).padStart(2,'0')}`;if(DIAJ_K===k)return;DIAJ_K=k;
+ fetch(`data/dia_${k}.json`,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.mes===k){DIAJ=j;render()}}).catch(()=>{})}
+function hojeDiario(ls){
+ const k=`${ANO}-${String(MES+1).padStart(2,'0')}`;carregarDia();if(!DIAJ||DIAJ.mes!==k||ehPassado()||ehFuturo())return null;
+ const dia=`${k}-${String(TODAY).padStart(2,'0')}`,ids=new Set(ls.map(l=>l.id)),f=fatorMeta(),g={};
+ // lojas que só existem no diário (ex.: sem meta no mês) entram se passam no filtro, como lá
+ if(!S.loja)DIAJ.varejo.lojas.forEach(l=>{if(!(S.reg&&l.regional!==S.reg||S.praca&&String(l.praca).replace(/-\d$/,'')!==S.praca||S.gvo&&l.gvo!==S.gvo))ids.add(l.id)});
+ DIAJ.varejo.lojas.forEach(l=>{if(ids.has(l.id))(g[l.id]=g[l.id]||[]).push(l)});
+ let hoje=0,metaDia=0,gap=0;
+ for(const rs of Object.values(g)){rs.sort((a,b)=>a.dia<b.dia?-1:1);let mAc=0,rAc=0,resto=sum(rs.map(x=>x.meta*f));
+  for(const x of rs){const m=x.meta*f;if(x.dia===dia){const gp=Math.max(0,mAc-rAc);hoje+=m>0&&resto>0?m+gp*m/resto:m;metaDia+=m;gap+=gp;break}mAc+=m;rAc+=x.real||0;resto-=m}}
+ if(!(hoje>0))return null;
+ const dom=x=>new Date(x+'T12:00').getDay()===0,eDom=dom(dia),h={};
+ DIAJ.varejo.lojas.forEach(l=>{if(!ids.has(l.id)||l.dia>=dia||dom(l.dia)!==eDom)return;const x=h[l.dia]=h[l.dia]||{q:0,r:0,dia:l.dia};x.q+=l.bol||0;x.r+=l.real||0});
+ const ds=Object.values(h).filter(x=>x.q>0).sort((a,b)=>a.dia<b.dia?1:-1);
+ let q=0,tk=0;if(ds.length){const u=ds.slice(0,6),qB=sum(u.map(x=>x.q))/u.length,tB=sum(u.map(x=>x.r))/sum(u.map(x=>x.q));
+  const qT=Math.max(qB,...ds.map(x=>x.q)),tT=Math.max(tB,...ds.map(x=>x.r/x.q)),F=hoje/(qB*tB);q=qB;tk=tB;
+  if(F<=1)tk=hoje/qB;else{q=Math.min(qT,qB*Math.sqrt(F));tk=Math.min(tT,hoje/q);if(q*tk<hoje)q=Math.min(qT,hoje/tk)}}
+ return{hoje,metaDia,recup:hoje-metaDia,gap,bol:q,bm:tk};
+}
 function necessarioHoje(ls,a){
  let bol=0,soma=0;const dA=diaAA();
  ls.forEach(l=>{const m=M[l.id];if(!(m.hoje>0))return;
