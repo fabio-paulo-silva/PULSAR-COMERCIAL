@@ -672,6 +672,13 @@ dialog .hd h3{font-size:18px}
 @keyframes pulsaDot{0%,100%{opacity:1;transform:scale(1);box-shadow:0 0 0 0 rgba(229,37,42,.7)}30%{transform:scale(1.25)}60%{opacity:.35;transform:scale(1);box-shadow:0 0 0 7px rgba(229,37,42,0)}}
 @media (prefers-reduced-motion:reduce){.pulsebtn,.pulsebtn .dot{animation:none}}
 
+/* seletor de plano Varejo/VD */
+.planosel{display:inline-flex;align-items:center;gap:4px;padding:5px;border-radius:999px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow-card)}
+.planosel b{font-size:12px;font-weight:700;color:var(--muted-fg);padding:0 8px 0 10px;text-transform:uppercase;letter-spacing:.04em}
+.planosel a{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:7px 16px;font-weight:800;font-size:14px;text-decoration:none;color:var(--muted-fg)}
+.planosel a:hover{background:var(--muted);color:var(--foreground)}
+.planosel a.on{background:var(--primary);color:var(--primary-fg)}
+.planosel svg{width:16px;height:16px}
 </style>
 
 <header class="hero">
@@ -699,6 +706,7 @@ dialog .hd h3{font-size:18px}
 </header>
 
 <main class="wrap">
+  <div><nav class="planosel" aria-label="Plano"><b>Plano</b><a class="on" href="index.html" aria-current="page"><i data-lucide="store"></i>Varejo</a><a href="vd.html"><i data-lucide="truck"></i>VD</a></nav></div>
   <section class="card filter">
     <button type="button" class="ttl" id="fToggle" aria-expanded="false"><i data-lucide="sliders-horizontal"></i>Filtros<span class="fres" id="fRes"></span><i data-lucide="chevron-down" class="fchev"></i></button>
     <div class="row">
