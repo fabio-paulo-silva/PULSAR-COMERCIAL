@@ -469,6 +469,37 @@ td.hp{background:oklch(0.76 0.19 152 / .1)} td.hn{background:oklch(0.58 0.21 22 
 .hgrid small{font-size:11px;color:oklch(1 0 0 / .6)}
 .hnota{font-size:13px;color:oklch(1 0 0 / .8);margin-top:4px}
 
+.vtool{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;padding:14px 18px}
+.vtool .vg{display:flex;align-items:center;gap:10px}
+.vtool .vg>span{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted-fg)}
+.vtool .vinfo{margin-left:auto;font-size:12.5px;color:var(--muted-fg);font-weight:600}
+.seg2.big{padding:4px;border-radius:12px}
+.seg2.big button{padding:8px 16px;font-size:14px}
+.seg2.big button.on{background:var(--primary);color:var(--primary-fg);box-shadow:0 2px 6px -1px oklch(0 0 0 / .2)}
+.gcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.gcard{padding:18px 20px;border-top:4px solid var(--gc);display:flex;flex-direction:column;gap:8px}
+.gcard.g0{--gc:oklch(0.62 0.17 152)} .gcard.g1{--gc:oklch(0.75 0.16 75)} .gcard.g2{--gc:oklch(0.6 0.2 25)}
+.gtop{display:flex;align-items:center;gap:8px}
+.gtag{font-weight:800;font-size:13px;padding:3px 10px;border-radius:999px;background:color-mix(in oklch,var(--gc) 18%,transparent);color:var(--gc)}
+.gdesc{font-size:12.5px;color:var(--muted-fg);font-weight:600}
+.gnum{font-family:var(--font-display);font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.gnum small{font-size:13px;font-weight:600;color:var(--muted-fg);margin-left:6px;font-family:var(--font-sans)}
+.gbar{height:8px;border-radius:999px;background:var(--muted);overflow:hidden}
+.gbar i{display:block;height:100%;background:var(--gc);border-radius:999px}
+.gft{font-size:12.5px;color:var(--muted-fg)} .gft b{color:var(--foreground)}
+.toplist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;padding:16px 20px 20px}
+.topi{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:14px;background:var(--background)}
+.topi .tr{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;background:var(--muted)}
+.topi:nth-child(-n+3) .tr{background:var(--destructive);color:#fff}
+.topi .tn{font-weight:700;font-size:14.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.topi .ts{font-size:12px;color:var(--muted-fg);margin-top:2px}
+.topi .tv{text-align:right;line-height:1.1}
+.topi .tv b{font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--destructive)}
+.topi .tv small{display:block;font-size:11px;color:var(--muted-fg)}
+.ftag{font-size:11px;font-weight:800;padding:1px 8px;border-radius:6px;color:#fff}
+.ftag.f0{background:oklch(0.62 0.17 152)} .ftag.f1{background:oklch(0.7 0.16 75)} .ftag.f2{background:oklch(0.6 0.2 25)}
+details.nota summary{cursor:pointer;font-weight:700;color:var(--muted-fg)}
+details.nota[open] summary{margin-bottom:6px}
 .kpi .kl{font-size:12px;color:var(--muted-fg);margin-top:8px}
 .kpi.hero .top{display:flex;justify-content:space-between;align-items:center}
 .hnota.hf{display:flex;flex-direction:column;gap:2px}
@@ -916,7 +947,7 @@ function corCel(r,b){   // r = gap em p.p. (−0,15 .. +0,15); base pequena pint
  const a=Math.min(1,Math.abs(r)/.15)*Math.min(1,Math.sqrt((b||0)/80));
  return r<0?`background:oklch(0.58 0.21 22 / ${(.12+.7*a).toFixed(2)});color:${a>.55?'#fff':'inherit'}`:`background:oklch(0.72 0.17 152 / ${(.1+.6*a).toFixed(2)})`;
 }
-const visSel=()=>`<div class="seg2" role="group" aria-label="Ver por"><button class="${S.vis!=='inat'?'on':''}" data-vis="papel">Por papel</button><button class="${S.vis==='inat'?'on':''}" data-vis="inat">Por inatividade</button></div>`;
+const visSel=()=>`<div class="seg2 big" role="group" aria-label="Ver por"><button class="${S.vis!=='inat'?'on':''}" data-vis="papel">Por papel</button><button class="${S.vis==='inat'?'on':''}" data-vis="inat">Por inatividade</button></div>`;
 // Oportunidade por faixa de inatividade (faixa no INÍCIO do ciclo).
 // Modo "sem pedido": quem ainda não comprou, por faixa exata A1..I6 (cor = volume).
 // Modo "atividade": % do grupo (A1 · A2–A3 · I4–I6) que já comprou na cidade, contra a praça (cor = acima/abaixo).
@@ -941,21 +972,31 @@ function vOportInat(ps){
  const celPool=(n,max,g,tc)=>`<td class="${tc||''} ${n?'':'z'}" style="${corVol(n,max)}" title="${fx(n)} sem pedido${g&&g.b?` · grupo na cidade ${pct(g.tx)} já comprou, praça ${pct(g.tr)}`:''}">${n?fx(n):'—'}</td>`;
  const celGrp=(x,tc)=>!x.b?'<td class="z">—</td>':`<td class="${tc||''}" style="${corCel(x.tx-x.tr,x.b)}" title="${fx(x.real)} de ${fx(x.b)} já compraram · praça ${pct(x.tr)} · ${fx(x.pool)} sem pedido">${pct(x.tx,0)}<small>praça ${pct(x.tr,0)} · ${fx(x.pool)} sem pedido</small></td>`;
  const totP=FX.map((f,j)=>sum(rows.map(r=>r.p[j]))),gT=[0,1,2].map(k=>{const b=sum(rows.map(r=>r.g[k].b)),re=sum(rows.map(r=>r.g[k].real));return{b,real:re,pool:sum(rows.map(r=>r.g[k].pool))}});
- const top=rows.flatMap(r=>FX.map((f,j)=>({c:r.c,f,n:r.p[j],g:r.g[FXG[j]]}))).filter(o=>o.n>0&&o.g.tx<o.g.tr).sort((a,b)=>b.n-a.n).slice(0,10);
+ const top=rows.flatMap(r=>FX.map((f,j)=>({c:r.c,f,n:r.p[j],g:r.g[FXG[j]]}))).filter(o=>o.n>0&&o.g.tx<o.g.tr-.005).sort((a,b)=>b.n-a.n).slice(0,8);
  const th=q=>`<th class="hs${S.ordCol===q?' on':''}" data-ordcol="${q}" title="Ordenar: clique de novo para inverter">${q==='TOTAL'?'Total':q} <span class="ar">${S.ordCol===q?(S.ordDir<0?'▼':'▲'):'↕'}</span></th>`;
  $('view').innerHTML=`<section class="sec">
-  <div class="plan-hd"><div><h2>Oportunidades por cidade e ciclo de inatividade</h2><p>${cid.length} cidades dos PDVs do filtro · faixa no início do ciclo ${esc(V.ciclo)} · pedidos até ${ddm(dataDia(D))}</p></div>
-   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${visSel()}<div class="seg2" role="group" aria-label="Valor"><button class="${modo==='pool'?'on':''}" data-imod="pool">Sem pedido por faixa</button><button class="${modo==='grp'?'on':''}" data-imod="grp">Atividade × praça</button></div></div></div>
-  <div class="kpis k3">${[0,1,2].map(k=>{const g=gT[k];return `<div class="card kpi"><p class="lbl">${GRN[k]} · ${GRD[k]}</p><p class="val">${fx(g.pool)} <span style="font-size:14px;font-weight:600" class="mf">sem pedido</span></p><p class="kl">${pct(g.b?g.real/g.b:0)} do grupo já comprou (${fx(g.real)} de ${fx(g.b)})</p></div>`}).join('')}</div>
-  ${top.length?`<div class="card"><div class="card-hd"><div><h2>Por onde começar</h2><p>Faixas com mais revendedores sem pedido em cidades que estão abaixo da praça naquele grupo</p></div><span class="icchip t-accent">${ic('target')}</span></div>
-   <div class="pad" style="flex-direction:row;flex-wrap:wrap;gap:8px">${top.map(o=>`<span class="pch" style="padding:6px 12px;font-size:13px">${esc(o.c.n)} · ${o.f} <b>${fx(o.n)} sem pedido</b> <span class="mf">(${GRN[FXG[FX.indexOf(o.f)]]} ${pct(o.g.tx,0)} vs praça ${pct(o.g.tr,0)})</span></span>`).join('')}</div></div>`:''}
-  <div class="card"><div class="card-hd"><div><h2>${modo==='pool'?'Revendedores sem pedido · cidade × faixa':'Atividade do grupo · cidade × praça'}</h2><p>${modo==='pool'?'Quantos de cada faixa ainda não compraram neste ciclo · quanto mais revendedores, mais vermelho (maior oportunidade); poucos, verde':'% do grupo que já comprou neste ciclo, na cidade · embaixo, a mesma % na praça e quantos estão sem pedido'}</p></div>
+  <div class="card vtool">
+   <div class="vg"><span>Ver por</span>${visSel()}</div>
+   <div class="vg"><span>Mostrar</span><div class="seg2 big" role="group" aria-label="Valor"><button class="${modo==='pool'?'on':''}" data-imod="pool">Sem pedido por faixa</button><button class="${modo==='grp'?'on':''}" data-imod="grp">Atividade × praça</button></div></div>
+   <p class="vinfo">${cid.length} cidades · pedidos até ${ddm(dataDia(D))}</p>
+  </div>
+  <div class="gcards">${[0,1,2].map(k=>{const g=gT[k],tx=g.b?g.real/g.b:0;return `<div class="card gcard g${k}">
+   <div class="gtop"><span class="gtag">${GRN[k]}</span><span class="gdesc">${GRD[k]}</span></div>
+   <p class="gnum">${fx(g.pool)}<small>sem pedido</small></p>
+   <div class="gbar"><i style="width:${Math.min(100,tx*100).toFixed(1)}%"></i></div>
+   <p class="gft"><b>${pct(tx)}</b> já comprou · ${fx(g.real)} de ${fx(g.b)}</p></div>`}).join('')}</div>
+  ${top.length?`<div class="card"><div class="card-hd"><div><h2>Por onde começar</h2><p>Mais revendedores sem pedido, em cidades abaixo da praça</p></div><span class="icchip t-accent">${ic('target')}</span></div>
+   <div class="toplist">${top.map((o,i)=>{const d=o.g.tx-o.g.tr;return `<div class="topi"><span class="tr">${i+1}</span>
+    <div class="tm"><p class="tn">${esc(o.c.n)} <span class="ftag f${FXG[FX.indexOf(o.f)]}">${o.f}</span></p>
+     <p class="ts">já comprou <b class="c-bad">${pct(o.g.tx)}</b> · praça ${pct(o.g.tr)}</p></div>
+    <div class="tv"><b>${fx(o.n)}</b><small>sem pedido</small></div></div>`}).join('')}</div></div>`:''}
+  <div class="card"><div class="card-hd"><div><h2>${modo==='pool'?'Sem pedido · cidade × faixa':'Atividade · cidade × praça'}</h2><p>${modo==='pool'?'Revendedores que ainda não compraram no ciclo':'% do grupo que já comprou · embaixo, a praça'}</p></div>
    ${modo==='pool'?'<div class="hleg"><span>poucos</span><span class="bar" style="background:linear-gradient(90deg,oklch(0.72 0.17 152 / .67),oklch(0.72 0.17 152 / .12),oklch(0.58 0.21 22 / .12),oklch(0.58 0.21 22 / .85))"></span><span>muitos</span></div>':'<div class="hleg"><span>abaixo da praça</span><span class="bar"></span><span>acima</span></div>'}</div>
    ${rows.length?`<div class="tw tall" style="max-height:70vh"><table class="hm"><thead><tr><th>Cidade</th>${cols.map(th).join('')}</tr></thead><tbody>
    ${rows.map(r=>`<tr><td><p class="nm">${esc(r.c.n)} <span class="mf" style="font-weight:500">${esc(r.c.uf)}</span></p><p class="sub">${esc(r.c.er)}${r.c.pdvs.length>1?' · todos os PDVs da praça':''}</p></td>${modo==='pool'?r.p.map((n,j)=>celPool(n,maxP,r.g[FXG[j]])).join('')+celPool(r.pool,maxT,r.t,'tc'):r.g.map(x=>celGrp(x)).join('')+celGrp(r.t,'tc')}</tr>`).join('')}
    <tr class="tot"><td><p class="nm">Total · ${rows.length} cidades</p></td>${modo==='pool'?totP.map(n=>`<td><b>${fx(n)}</b></td>`).join('')+`<td class="tc"><b>${fx(sum(totP))}</b></td>`:gT.map(g=>`<td><b>${pct(g.b?g.real/g.b:0,0)}</b><small>${fx(g.pool)} sem pedido</small></td>`).join('')+`<td class="tc"><b>${pct(sum(gT.map(g=>g.real))/(sum(gT.map(g=>g.b))||1),0)}</b></td>`}</tr>
    </tbody></table></div>`:'<p class="empty pad">Nenhuma cidade para este filtro.</p>'}</div>
-  <p class="nota">Faixa = ciclos sem comprar no início do ciclo ${esc(V.ciclo)}: A1 comprou no ciclo anterior, A2 e A3 estão há 2 e 3 ciclos sem comprar, I4 a I6 são inativas de 4 a 6 ciclos. Quem ainda não comprou está na faixa exata. Quem já comprou só pode ser separado por grupo (A1, A2–A3, I4–I6), porque a base é uma foto de agora; por isso a comparação com a praça é por grupo. Quem fez o 1º pedido neste ciclo fica fora.</p>
+  <details class="nota"><summary>Como ler</summary>Faixa = ciclos sem comprar no início do ciclo ${esc(V.ciclo)} (A1 comprou no ciclo anterior; A2–A3 de 2 a 3 ciclos; I4–I6 inativas). Quem ainda não comprou está na faixa exata; quem já comprou só pode ser separado por grupo, porque a base é uma foto de agora. Quem fez o 1º pedido neste ciclo fica fora.</details>
  </section>`;
 }
 function vOport(ps){
@@ -976,11 +1017,17 @@ function vOport(ps){
  const top=rows.flatMap(r=>ix.map(i=>({c:r.c,q:V.papeis[i],x:r.cs[i]}))).filter(o=>o.x&&o.x.gap<0).sort((a,b)=>a.x.gap-b.x.gap).slice(0,8);
  const cob=V.cobertura;
  $('view').innerHTML=`<section class="sec">
-  <div class="plan-hd"><div><h2>Oportunidades por cidade e papel</h2><p>${cid.length} cidades atendidas pelos PDVs do filtro · atividade até ${ddm(dataDia(D))} contra o que cada papel deveria ter hoje</p></div>
-   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${visSel()}<div class="seg2" role="group" aria-label="Valor"><button class="${S.met==='gap'?'on':''}" data-met="gap">Gap (revendedores)</button><button class="${S.met==='ativ'?'on':''}" data-met="ativ">Atividade %</button></div>
-   <div class="seg2" role="group" aria-label="Ordem"><button class="${k==='gap'?'on':''}" data-ord="gap">Maior gap</button><button class="${k==='base'?'on':''}" data-ord="base">Maior base</button><button class="${k==='nome'?'on':''}" data-ord="nome">A–Z</button></div></div></div>
-  ${top.length?`<div class="card"><div class="card-hd"><div><h2>Onde está a maior oportunidade</h2><p>Cidade × papel com mais revendedores abaixo do ritmo</p></div><span class="icchip t-accent">${ic('target')}</span></div>
-   <div class="pad" style="flex-direction:row;flex-wrap:wrap;gap:8px">${top.map(o=>`<span class="pch" style="padding:6px 12px;font-size:13px">${esc(o.c.n)} · ${esc(o.q)} <b class="c-bad">${sg(o.x.gap)}</b> <span class="mf">(${pct(o.x.real/o.x.b,0)} de ${fx(o.x.b)})</span></span>`).join('')}</div></div>`:''}
+  <div class="card vtool">
+   <div class="vg"><span>Ver por</span>${visSel()}</div>
+   <div class="vg"><span>Mostrar</span><div class="seg2 big" role="group" aria-label="Valor"><button class="${S.met==='gap'?'on':''}" data-met="gap">Gap</button><button class="${S.met==='ativ'?'on':''}" data-met="ativ">Atividade %</button></div></div>
+   <div class="vg"><span>Ordem</span><div class="seg2 big" role="group" aria-label="Ordem"><button class="${k==='gap'?'on':''}" data-ord="gap">Maior gap</button><button class="${k==='base'?'on':''}" data-ord="base">Maior base</button><button class="${k==='nome'?'on':''}" data-ord="nome">A–Z</button></div></div>
+   <p class="vinfo">${cid.length} cidades · ativos até ${ddm(dataDia(D))}</p>
+  </div>
+  ${top.length?`<div class="card"><div class="card-hd"><div><h2>Por onde começar</h2><p>Cidade × papel com mais revendedores abaixo do ritmo</p></div><span class="icchip t-accent">${ic('target')}</span></div>
+   <div class="toplist">${top.map((o,i)=>`<div class="topi"><span class="tr">${i+1}</span>
+    <div class="tm"><p class="tn">${esc(o.c.n)} <span class="ftag f1">${esc(o.q.replace(' GB',''))}</span></p>
+     <p class="ts">atividade <b class="c-bad">${pct(o.x.real/o.x.b)}</b> · deveria ${pct(o.x.nec/o.x.b)} · base ${fx(o.x.b)}</p></div>
+    <div class="tv"><b>${fx(-o.x.gap)}</b><small>abaixo do ritmo</small></div></div>`).join('')}</div></div>`:''}
   <div class="card"><div class="card-hd"><div><h2>Mapa de calor · cidade × papel</h2><p>${S.met==='gap'?'Ativos − deveria ter hoje (negativo = oportunidade); embaixo, atividade e base':'Atividade do ciclo; embaixo, quanto deveria estar hoje'} · cor pela distância do ritmo em p.p. (mais fraca em base pequena)</p></div>
    <div class="hleg"><span>atrasado</span><span class="bar"></span><span>acima</span></div></div>
    ${rows.length?`<div class="tw tall" style="max-height:70vh"><table class="hm"><thead><tr><th>Cidade</th>${[...comp,'TOTAL'].map(q=>`<th class="hs${S.ordCol===q?' on':''}" data-ordcol="${esc(q)}" title="Ordenar por ${q==='TOTAL'?'Total':esc(q)} (${S.met==='gap'?'gap':'atividade %'}): clique de novo para inverter">${q==='TOTAL'?'Total':esc(q.replace(' GB',''))} <span class="ar">${S.ordCol===q?(S.ordDir<0?'▼':'▲'):'↕'}</span></th>`).join('')}</tr></thead><tbody>
