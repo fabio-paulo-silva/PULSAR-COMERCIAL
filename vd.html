@@ -761,7 +761,7 @@ const icons=()=>{try{window.lucide&&lucide.createIcons()}catch(e){}};
 const CONF=window.PULSAR_CONFIG||{ambiente:'desenvolvimento',planilha:{url:'',chave:''}};
 
 let V=null;
-const S={reg:'',praca:'',gcv:'',gvo:'',pdv:'',tab:'hoje',T:null,met:'gap',ordC:'gap'};
+const S={reg:'',praca:'',gcv:'',gvo:'',pdv:'',tab:'hoje',T:null,gpap:'',met:'gap',ordC:'gap'};
 const KEY='pulsar_vd_filtro';
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'),{T:null})}catch(e){}
 const URLF=new URLSearchParams(location.search);['reg','praca','gvo','pdv'].forEach(k=>{if(URLF.get(k))S[k]=URLF.get(k)});
@@ -831,6 +831,32 @@ function kpis(ps){
   <div class="card kpi"><p class="lbl">Ativar hoje para ficar no ritmo</p><p class="val">${fx(sum(ps.flatMap(x=>V.papeis.map(q=>cel(x,q).need))))}</p><p class="kl">${cs.hoje?`${fx(cs.hoje)} já ativaram hoje · `:''}faltam ${fx(falta)} para a meta (${pct(meta,0)}) · ${fx(falta/Math.max(1,V.nDias-D))} por dia até ${ddm(dataDia(V.nDias))}</p></div>`;
 }
 
+// Atividade acumulada do ciclo (% da base) x ritmo da meta, para os PDVs do filtro (e um papel, se escolhido)
+function graficoAcum(ps){
+ const qs=S.gpap?[S.gpap]:V.papeis,N=V.nDias,D=V.D,H=V.H;
+ let B=0,M=0;const real=Array(N+1).fill(0),esp=Array(N+1).fill(0),hoje=[0];
+ ps.forEach(x=>qs.forEach(q=>{const b=(x.base||{})[q]||0;if(!b)return;B+=b;const m=V.metaPapel[q]*b;M+=m;
+  const nv=(x.novos||{})[q]||[];let a=0;for(let d=1;d<=N;d++){if(d<=D){a+=nv[d-1]||0;real[d]+=a}esp[d]+=m*curvaP(q,d)}hoje[0]+=nv[H-1]||0}));
+ if(!B)return '<p class="empty pad">Sem base para este filtro.</p>';
+ const mp=M/B,rD=real[D]/B,eD=esp[D]/B,proj=eD?Math.min(1,rD/eD*mp):0;
+ const W=720,Hh=270,L=44,Rr=16,T=22,Bm=30,iw=W-L-Rr,ih=Hh-T-Bm,MAX=Math.min(1,Math.max(mp,proj,rD)*1.18);
+ const xx=d=>L+d/N*iw,yy=v=>T+(1-Math.min(Math.max(v,0),MAX)/MAX)*ih;
+ let g='';const st=MAX>.6?.2:MAX>.3?.1:.05;
+ for(let v=0;v<=MAX+1e-9;v+=st)g+=`<line class="grid" x1="${L}" x2="${W-Rr}" y1="${yy(v)}" y2="${yy(v)}"/><text class="ax" x="${L-8}" y="${yy(v)+4}" text-anchor="end">${fx(v*100)}%</text>`;
+ [1,5,10,15,20,25,N].forEach(d=>{g+=`<text class="ax" x="${xx(d)}" y="${Hh-8}" text-anchor="middle">${ddm(dataDia(d))}</text>`});
+ g+=`<line class="grid" x1="${L}" x2="${W-Rr}" y1="${yy(mp)}" y2="${yy(mp)}" style="stroke:var(--success-ink);stroke-dasharray:6 4"/><text class="ax" x="${W-Rr}" y="${yy(mp)-6}" text-anchor="end" style="fill:var(--success-ink)">meta ${pct(mp)}</text>`;
+ if(H<=N)g+=`<line class="hoje" x1="${xx(H)}" x2="${xx(H)}" y1="${T}" y2="${T+ih}"/><text class="ax" x="${xx(H)+5}" y="${T+ih-6}">hoje</text>`;
+ const pe=[...Array(N+1).keys()].map(d=>`${xx(d)},${yy(esp[d]/B)}`).join(' ');
+ const pr=[...Array(D+1).keys()].map(d=>[xx(d),yy(real[d]/B)]),prs=pr.map(p=>p.join(',')).join(' '),last=pr[pr.length-1];
+ g+=`<polyline class="esp" points="${pe}"/><polygon class="area" points="${xx(0)},${yy(0)} ${prs} ${xx(D)},${yy(0)}"/><polyline class="real" points="${prs}"/>`;
+ g+=`<line class="proj" x1="${last[0]}" y1="${last[1]}" x2="${xx(N)}" y2="${yy(proj)}"/><circle class="dot" cx="${xx(N)}" cy="${yy(proj)}" r="4"/><text class="ax" x="${xx(N)-8}" y="${yy(proj)+(proj>mp?-9:16)}" text-anchor="end">proj. ${pct(proj)}</text>`;
+ g+=`<circle class="dot" cx="${last[0]}" cy="${last[1]}" r="4.5"/><text class="ax" x="${last[0]-8}" y="${last[1]-10}" text-anchor="end" style="fill:var(--foreground)">${pct(rD)}</text>`;
+ if(hoje[0]&&H<=N)g+=`<circle cx="${xx(H)}" cy="${yy((real[D]+hoje[0])/B)}" r="4" style="fill:none;stroke:var(--chart-3);stroke-width:2"><title>com quem já ativou hoje: ${pct((real[D]+hoje[0])/B)}</title></circle>`;
+ const pts=[...Array(D).keys()].map(i=>i+1).map(d=>`<rect x="${xx(d-.5)}" y="${T}" width="${iw/N}" height="${ih}" fill="transparent"><title>${ddm(dataDia(d))} · ativos ${fx(real[d])} (${pct(real[d]/B)}) · deveria ${pct(esp[d]/B)} · gap ${sg(Math.round(real[d]-esp[d]))}</title></rect>`).join('');
+ return `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Atividade acumulada do ciclo em % da base contra o ritmo da meta">${g}${pts}</svg>
+  <div class="legend"><span><i></i>Atividade acumulada (até ${ddm(dataDia(D))})</span><span><i class="e"></i>Ritmo da meta (curva do ciclo 17/2025)</span><span><i class="p"></i>Projeção no ritmo atual</span><span><i class="a" style="background:none;border:2px solid var(--chart-3)"></i>Com quem já ativou hoje</span></div>
+  <p class="nota">${fx(real[D])} ativos de ${fx(B)} na base · deveria ter ${fx(Math.round(esp[D]))} · ${sg(Math.round(real[D]-esp[D]))} revendedores ${real[D]>=esp[D]?'acima':'abaixo'} do ritmo · projeção ${pct(proj)} contra a meta de ${pct(mp)} (${fx(Math.round(proj*B))} de ${fx(Math.round(M))})</p>`;
+}
 function vHoje(ps){
  const need=sum(ps.flatMap(x=>V.papeis.map(q=>cel(x,q).need)));
  const T=S.T==null?need:S.T;
@@ -840,6 +866,9 @@ function vHoje(ps){
  const pdvRows=ps.map(x=>{const c=soma(V.papeis.map(q=>cel(x,q)));const s=sug.porPdv[x.id]||{};return{x,c,s,tot:sum(Object.values(s))}}).sort((a,b)=>b.tot-a.tot||a.c.gap-b.c.gap);
  $('view').innerHTML=`<section class="sec">
   <div class="plan-hd"><div><h2>Direcional de atividade · ${ddm(dataDia(V.H))}</h2><p>Dia ${V.H} de ${V.nDias} do ciclo ${esc(V.ciclo)} · ativos contados até ${ddm(dataDia(V.D))} (D-1) · meta de cada papel e curva de ritmo do ciclo 17/2025</p></div></div>
+  <div class="card chart"><div class="card-hd"><div><h2>Atividade acumulada do ciclo</h2><p>% da base que já comprou no ciclo, dia a dia, contra o ritmo da meta · segue os filtros da página</p></div>
+   <div class="fld" style="flex-direction:row;align-items:center;gap:8px"><label for="gPap">Papel</label><select id="gPap"><option value="">Todos</option>${V.papeis.map(q=>`<option ${q===S.gpap?'selected':''}>${esc(q)}</option>`).join('')}</select></div></div>
+   <div class="pad">${graficoAcum(ps)}</div></div>
   <div class="card"><div class="dirhd"><div><h2 style="font-size:18px">Sugestão de ativação por papel</h2><p class="mf" style="font-size:14px">Quanto ativar hoje em cada papel para fechar o dia no ritmo da meta</p></div>
    <div class="fld"><label for="tT">Ativações planejadas hoje</label><input id="tT" class="tinp" type="number" min="0" step="50" value="${T}"><button class="btn ghost sm" type="button" id="tReset" title="Voltar para a necessidade do dia">${ic('rotate-ccw')}${fx(need)}</button></div></div>
    <div class="tw"><table><thead><tr><th>Papel</th><th class="r">Base</th><th class="r">Ativos</th><th class="r">Atividade</th><th class="r">Meta do ciclo</th><th class="r">Deveria hoje</th><th class="r">Gap</th><th class="r">Ativar hoje</th><th class="r">Já ativaram hoje</th></tr></thead><tbody>
@@ -858,6 +887,7 @@ function vHoje(ps){
  </section>`;
  const t=$('tT');t.addEventListener('change',()=>{const v=Math.max(0,Math.round(+t.value||0));S.T=v===need?null:v;render()});
  $('tReset').onclick=()=>{S.T=null;render()};
+ $('gPap').onchange=e=>{S.gpap=e.target.value;render()};
 }
 
 // ---- Oportunidades: heatmap cidade × papel
