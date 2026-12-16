@@ -521,6 +521,15 @@ details.nota[open] summary{margin-bottom:6px}
 .pp span{font-weight:600}.pp b{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
 .pp i{height:8px;border-radius:999px;background:var(--muted);overflow:hidden}.pp em{display:block;height:100%;border-radius:999px;background:oklch(0.62 0.2 25)}
 .pc-ft{font-size:12px;color:var(--muted-fg);border-top:1px dashed var(--border);padding-top:6px}.pc-ft span{font-weight:800}
+.tmx th,.tmx td{padding:8px 8px}.tmx th.pcol{white-space:nowrap;font-size:10.5px}.tmx th.pcol .papic{display:grid;margin:0 auto 3px}.tmx th.pcol span:not(.papic){display:block}
+.tmx td.mxc{min-width:52px}
+.tmx td.c,.tmx th.c{text-align:center}
+.tmx td.mxc{font-weight:800;font-variant-numeric:tabular-nums;font-size:14px;border-left:2px solid var(--card)}
+.rpa{display:inline-block;font-family:var(--font-display);font-size:22px;font-weight:800;padding:4px 14px;border-radius:12px;background:color-mix(in oklch,var(--primary) 18%,transparent);min-width:64px}
+.rpa.ok{background:color-mix(in oklch,var(--success-ink) 14%,transparent);color:var(--success-ink)}
+.mbar{position:relative;height:8px;border-radius:999px;background:var(--muted);margin-bottom:5px}
+.mbar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px}.mbar i.ok{background:oklch(0.68 0.17 152)}.mbar i.bad{background:oklch(0.62 0.2 25)}
+.mbar b{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;background:var(--foreground);border-radius:2px}
 .tplan td{vertical-align:middle}
 .abar{position:relative;height:10px;border-radius:999px;background:var(--muted);margin:2px 0 6px}
 .abar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;max-width:100%}
@@ -959,12 +968,15 @@ function vHoje(ps){
  const ativ=(n,h)=>`<div class="aplan"><b>${n?fx(n):'—'}</b><small>${h?`${fx(h)} já hoje`:'&nbsp;'}</small></div>`;
  $('view').innerHTML=`<section class="sec">
   <div class="card pdvmain"><div class="dirhd"><div><h2 style="font-size:20px">Quem precisa ativar hoje · ${ddm(dataDia(V.H))}</h2><p class="mf" style="font-size:13px">Por PDV / ER, já dividido pelos papéis com atraso</p></div>
-   <div class="pdvtot"><small>Total a ativar</small><b>${fx(sum(Object.values(sug.porP)))}</b></div></div>
-   <div class="pgrid">${pdvRows.map(({x,c,s,tot})=>{const ok=c.gap>=0,mx=Math.max(1,...Object.values(s));return `<div class="pcard ${tot?'':'ok'}">
-    <div class="pc-hd"><div><p class="nm">${esc(x.nome)}</p><p class="sub">${esc(x.id)} · ${esc(x.praca)} · ${esc(x.gvo)}</p></div><div class="pc-n"><b>${tot?fx(tot):'✓'}</b><small>${tot?'ativar hoje':'no ritmo'}</small></div></div>
-    ${barra(c)}
-    <div class="pc-pap">${tot?V.papeis.filter(q=>s[q]).sort((a,b)=>s[b]-s[a]).map(q=>`<div class="pp"><span>${papIc(q)}${esc(q.replace(' GB',''))}</span><i><em style="width:${(s[q]/mx*100).toFixed(0)}%"></em></i><b>${fx(s[q])}</b></div>`).join(''):'<p class="mf" style="font-size:12px">Todos os papéis no ritmo</p>'}</div>
-    <p class="pc-ft"><span class="${ok?'c-ok':'c-bad'}">Gap ${sg(c.gap)}</span>${c.hoje?` · ${fx(c.hoje)} já ativaram hoje`:''}</p></div>`}).join('')}</div></div>
+   <div class="pdvtot"><small>Rev. para ativar</small><b>${fx(sum(Object.values(sug.porP)))}</b></div></div>
+   ${(()=>{const pt=q=>sum(pdvRows.map(r=>r.s[q]||0)),pc=V.papeis.filter(q=>pt(q)>0).sort((a,b)=>pt(b)-pt(a)),gmx=Math.max(1,...pdvRows.flatMap(r=>pc.map(q=>r.s[q]||0)));
+    return `<div class="tw tall" style="max-height:640px"><table class="tmx"><thead><tr><th>PDV / ER</th><th class="c">Rev. para ativar</th><th style="min-width:150px">Atividade</th><th class="r">Gap</th>${pc.map(q=>`<th class="c pcol" title="${esc(q)} · ${fx(pt(q))} para ativar">${papIc(q)}<span>${esc(q.replace(' GB',''))}</span></th>`).join('')}</tr></thead><tbody>
+    ${pdvRows.map(({x,c,s,tot})=>{const at=c.b?c.real/c.b:0,de=c.b?c.necD/c.b:0,ok=c.gap>=0;return `<tr><td><p class="nm">${esc(x.nome)}</p><p class="sub">${esc(x.id)} · ${esc(x.praca)} · ${esc(x.gvo)}</p></td>
+     <td class="c"><span class="rpa ${tot?'':'ok'}">${tot?fx(tot):'✓'}</span>${c.hoje?`<p class="sub" style="text-align:center">${fx(c.hoje)} já hoje</p>`:''}</td>
+     <td><div class="mbar"><i class="${ok?'ok':'bad'}" style="width:${Math.min(100,at/(Math.max(at,de,.01)*1.15)*100).toFixed(0)}%"></i><b style="left:${Math.min(100,de/(Math.max(at,de,.01)*1.15)*100).toFixed(0)}%"></b></div><p class="sub"><b class="${ok?'c-ok':'c-bad'}">${pct(at)}</b> · deveria ${pct(de)}</p></td>
+     <td class="r tnum"><b class="${ok?'c-ok':'c-bad'}">${sg(c.gap)}</b></td>
+     ${pc.map(q=>{const v=s[q]||0,a=Math.sqrt(v/gmx);return `<td class="c mxc" ${v?`style="background:oklch(0.62 0.2 25 / ${(.1+.75*a).toFixed(2)});color:${a>.55?'#fff':'inherit'}"`:''}>${v?fx(v):'<span class="mf">·</span>'}</td>`}).join('')}</tr>`}).join('')}
+    </tbody></table></div>`})()}</div>
   <div class="card"><div class="dirhd"><div><h2 style="font-size:18px">Por papel</h2><p class="mf" style="font-size:13px">Quanto ativar hoje em cada papel para ficar no ritmo</p></div>
    <div class="fld"><label for="tT">Planejado hoje</label><input id="tT" class="tinp" type="number" min="0" step="10" value="${T}"><button class="btn ghost sm" type="button" id="tReset" title="Voltar para a necessidade do dia">${ic('rotate-ccw')}${fx(need)}</button></div></div>
    <div class="tw"><table class="tplan"><thead><tr><th>Papel</th><th style="min-width:260px">Atividade do ciclo</th><th class="r">Gap</th><th class="r">Ativar hoje</th></tr></thead><tbody>
