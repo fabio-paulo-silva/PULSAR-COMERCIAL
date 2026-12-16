@@ -932,7 +932,7 @@ function vOportInat(ps){
   return{c,p:c.i.p,pool:sum(c.i.p),g,t:{b:bT,real:rT,tx:bT?rT/bT:0,tr:trT,pool:sum(c.i.p)}}});
  const cols=modo==='pool'?[...FX,'TOTAL']:[...GRN,'TOTAL'];
  const vCol=(r,q)=>modo==='pool'?(q==='TOTAL'?r.pool:r.p[FX.indexOf(q)]):(q==='TOTAL'?r.t.tx-r.t.tr:(x=>x.b?x.tx-x.tr:null)(r.g[GRN.indexOf(q)]));
- const k=S.ordCol&&cols.includes(S.ordCol)?'':S.ordC;
+ const k=S.ordCol&&cols.includes(S.ordCol)?'':'base';
  if(!k)rows.sort((a,b)=>{const va=vCol(a,S.ordCol),vb=vCol(b,S.ordCol);if(va==null)return vb==null?0:1;if(vb==null)return -1;return S.ordDir*(va-vb)||b.pool-a.pool});
  else rows.sort((a,b)=>k==='nome'?a.c.n.localeCompare(b.c.n,'pt-BR'):b.pool-a.pool);
  // posição de cada valor entre as células (percentil): espalha as cores mesmo com uma cidade muito maior que as outras
@@ -945,8 +945,7 @@ function vOportInat(ps){
  const th=q=>`<th class="hs${S.ordCol===q?' on':''}" data-ordcol="${q}" title="Ordenar: clique de novo para inverter">${q==='TOTAL'?'Total':q} <span class="ar">${S.ordCol===q?(S.ordDir<0?'▼':'▲'):'↕'}</span></th>`;
  $('view').innerHTML=`<section class="sec">
   <div class="plan-hd"><div><h2>Oportunidades por cidade e ciclo de inatividade</h2><p>${cid.length} cidades dos PDVs do filtro · faixa no início do ciclo ${esc(V.ciclo)} · pedidos até ${ddm(dataDia(D))}</p></div>
-   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${visSel()}<div class="seg2" role="group" aria-label="Valor"><button class="${modo==='pool'?'on':''}" data-imod="pool">Sem pedido por faixa</button><button class="${modo==='grp'?'on':''}" data-imod="grp">Atividade × praça</button></div>
-   <div class="seg2" role="group" aria-label="Ordem"><button class="${k&&k!=='nome'?'on':''}" data-ord="base">Mais sem pedido</button><button class="${k==='nome'?'on':''}" data-ord="nome">A–Z</button></div></div></div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${visSel()}<div class="seg2" role="group" aria-label="Valor"><button class="${modo==='pool'?'on':''}" data-imod="pool">Sem pedido por faixa</button><button class="${modo==='grp'?'on':''}" data-imod="grp">Atividade × praça</button></div></div></div>
   <div class="kpis k3">${[0,1,2].map(k=>{const g=gT[k];return `<div class="card kpi"><p class="lbl">${GRN[k]} · ${GRD[k]}</p><p class="val">${fx(g.pool)} <span style="font-size:14px;font-weight:600" class="mf">sem pedido</span></p><p class="kl">${pct(g.b?g.real/g.b:0)} do grupo já comprou (${fx(g.real)} de ${fx(g.b)})</p></div>`}).join('')}</div>
   ${top.length?`<div class="card"><div class="card-hd"><div><h2>Por onde começar</h2><p>Faixas com mais revendedores sem pedido em cidades que estão abaixo da praça naquele grupo</p></div><span class="icchip t-accent">${ic('target')}</span></div>
    <div class="pad" style="flex-direction:row;flex-wrap:wrap;gap:8px">${top.map(o=>`<span class="pch" style="padding:6px 12px;font-size:13px">${esc(o.c.n)} · ${o.f} <b>${fx(o.n)} sem pedido</b> <span class="mf">(${GRN[FXG[FX.indexOf(o.f)]]} ${pct(o.g.tx,0)} vs praça ${pct(o.g.tr,0)})</span></span>`).join('')}</div></div>`:''}
