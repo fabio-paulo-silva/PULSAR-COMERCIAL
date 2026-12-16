@@ -767,11 +767,11 @@ const icons=()=>{try{window.lucide&&lucide.createIcons()}catch(e){}};
 const CONF=window.PULSAR_CONFIG||{ambiente:'desenvolvimento',planilha:{url:'',chave:''}};
 
 let V=null;
-const S={reg:'',praca:'',gcv:'',gvo:'',pdv:'',tab:'hoje',T:null,gpap:'',met:'gap',ordC:'gap',ordCol:'',ordDir:-1};
+const S={reg:'',praca:'',gcv:'',gvo:'',pdv:'',tab:'hoje',T:null,gpap:'',met:'gap',ordC:'gap',ordCol:'',ordDir:-1,vis:'papel'};
 const KEY='pulsar_vd_filtro';
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'),{T:null})}catch(e){}
 const URLF=new URLSearchParams(location.search);['reg','praca','gvo','pdv'].forEach(k=>{if(URLF.get(k))S[k]=URLF.get(k)});
-const lembrar=()=>{try{localStorage.setItem(KEY,JSON.stringify({reg:S.reg,praca:S.praca,gcv:S.gcv,gvo:S.gvo,pdv:S.pdv,tab:S.tab,met:S.met}))}catch(e){}};
+const lembrar=()=>{try{localStorage.setItem(KEY,JSON.stringify({reg:S.reg,praca:S.praca,gcv:S.gcv,gvo:S.gvo,pdv:S.pdv,tab:S.tab,met:S.met,vis:S.vis}))}catch(e){}};
 
 const dataDia=d=>{const x=new Date(V.inicio+'T12:00');x.setDate(x.getDate()+d-1);return x};
 const ddm=x=>`${String(x.getDate()).padStart(2,'0')}/${String(x.getMonth()+1).padStart(2,'0')}`;
@@ -916,7 +916,51 @@ function corCel(r,b){   // r = gap em p.p. (−0,15 .. +0,15); base pequena pint
  const a=Math.min(1,Math.abs(r)/.15)*Math.min(1,Math.sqrt((b||0)/80));
  return r<0?`background:oklch(0.58 0.21 22 / ${(.12+.7*a).toFixed(2)});color:${a>.55?'#fff':'inherit'}`:`background:oklch(0.72 0.17 152 / ${(.1+.6*a).toFixed(2)})`;
 }
+const visSel=()=>`<div class="seg2" role="group" aria-label="Ver por"><button class="${S.vis!=='inat'?'on':''}" data-vis="papel">Por papel</button><button class="${S.vis==='inat'?'on':''}" data-vis="inat">Por inatividade</button></div>`;
+// Oportunidade por faixa de inatividade (faixa no INÍCIO do ciclo): quem ainda não comprou, por faixa exata (A1..I6),
+// e a atividade do grupo (A1 · A2–A3 · I4–I6) na cidade contra a mesma atividade na praça.
+// "A ativar" = o que falta para a cidade igualar a praça no grupo, dividido entre as faixas do grupo pelo nº sem pedido.
+const FX=['A1','A2','A3','I4','I5','I6'],FXG=[0,1,1,2,2,2],GRN=['A1','A2–A3','I4–I6'];
+function vOportInat(ps){
+ const ids=new Set(ps.map(x=>x.id)),D=V.D;
+ const ref={};V.cidades.forEach(c=>{const r=ref[c.praca]=ref[c.praca]||[[0,0],[0,0],[0,0]];c.i.g.forEach((g,k)=>{r[k][0]+=g[0];r[k][1]+=g[1]})});
+ const cid=V.cidades.filter(c=>c.pdvs.some(i=>ids.has(i)));
+ const rows=cid.map(c=>{const rf=ref[c.praca];
+  const gs=c.i.g.map((g,k)=>{const [b,real]=g,tx=b?real/b:0,tr=rf[k][0]?rf[k][1]/rf[k][0]:0,gap=b?real-Math.round(b*tr):0;
+   const pool=sum(FX.map((f,j)=>FXG[j]===k?c.i.p[j]:0));return{b,real,tx,tr,gap,pool}});
+  const cs=FX.map((f,j)=>{const g=gs[FXG[j]],pool=c.i.p[j],pot=g.gap<0&&g.pool?Math.round(-g.gap*pool/g.pool):0;return{pool,pot,g}});
+  const bT=sum(gs.map(g=>g.b)),rT=sum(gs.map(g=>g.real)),rfT=sum(rf.map(x=>x[1]))/(sum(rf.map(x=>x[0]))||1);
+  const t={pool:sum(cs.map(x=>x.pool)),pot:sum(cs.map(x=>x.pot)),g:{b:bT,real:rT,tx:bT?rT/bT:0,tr:rfT}};return{c,cs,t}});
+ const met=S.met==='gap'?'pot':'pool',k=S.ordCol?'':S.ordC;
+ const vCol=r=>{const j=FX.indexOf(S.ordCol);const x=S.ordCol==='TOTAL'?r.t:r.cs[j];return x?x[met]:null};
+ if(S.ordCol&&(S.ordCol==='TOTAL'||FX.includes(S.ordCol)))rows.sort((a,b)=>S.ordDir*(vCol(a)-vCol(b))||b.t.pool-a.t.pool);
+ else rows.sort((a,b)=>k==='nome'?a.c.n.localeCompare(b.c.n,'pt-BR'):k==='base'?b.t.pool-a.t.pool:b.t.pot-a.t.pot||b.t.pool-a.t.pool);
+ const cel=(x,tc)=>{const g=x.g;if(!g||!g.b)return '<td class="z">—</td>';
+  const st=corCel(g.tx-g.tr,g.b),tip=`${fx(x.pool)} sem pedido no ciclo · atividade do grupo ${pct(g.tx)} (${fx(g.real)} de ${fx(g.b)}) · praça ${pct(g.tr)}${x.pot?` · ${fx(x.pot)} a ativar para igualar a praça`:''}`;
+  return S.met==='gap'?`<td class="${tc||''}" style="${st}" title="${tip}">${x.pot?'−'+fx(x.pot):'0'}<small>${fx(x.pool)} sem pedido</small></td>`
+   :`<td class="${tc||''}" style="${st}" title="${tip}">${fx(x.pool)}<small>${pct(g.tx,0)} · praça ${pct(g.tr,0)}</small></td>`};
+ const tot=FX.map((f,j)=>({pool:sum(rows.map(r=>r.cs[j].pool)),pot:sum(rows.map(r=>r.cs[j].pot))}));
+ const gT=[0,1,2].map(k=>{const b=sum(cid.map(c=>c.i.g[k][0])),r=sum(cid.map(c=>c.i.g[k][1]));return{b,real:r}});
+ const top=rows.flatMap(r=>FX.map((f,j)=>({c:r.c,f,x:r.cs[j]}))).filter(o=>o.x.pot>0).sort((a,b)=>b.x.pot-a.x.pot).slice(0,10);
+ $('view').innerHTML=`<section class="sec">
+  <div class="plan-hd"><div><h2>Oportunidades por cidade e ciclo de inatividade</h2><p>${cid.length} cidades atendidas pelos PDVs do filtro · faixa no início do ciclo ${esc(V.ciclo)} · atividade até ${ddm(dataDia(D))} comparada com a mesma faixa na praça</p></div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${visSel()}<div class="seg2" role="group" aria-label="Valor"><button class="${S.met==='gap'?'on':''}" data-met="gap">A ativar</button><button class="${S.met==='ativ'?'on':''}" data-met="ativ">Sem pedido</button></div>
+   <div class="seg2" role="group" aria-label="Ordem"><button class="${k==='gap'?'on':''}" data-ord="gap">Maior oportunidade</button><button class="${k==='base'?'on':''}" data-ord="base">Mais sem pedido</button><button class="${k==='nome'?'on':''}" data-ord="nome">A–Z</button></div></div></div>
+  <div class="kpis k3">${[0,1,2].map(k=>{const g=gT[k],pool=sum(FX.map((f,j)=>FXG[j]===k?tot[j].pool:0)),pot=sum(FX.map((f,j)=>FXG[j]===k?tot[j].pot:0));
+   return `<div class="card kpi"><p class="lbl">${GRN[k]} · ${k===0?'comprou no ciclo anterior':k===1?'2 a 3 ciclos sem comprar':'4 a 6 ciclos (inativas)'}</p><p class="val">${pct(g.b?g.real/g.b:0)}</p><p class="kl">${fx(g.real)} de ${fx(g.b)} já compraram · ${fx(pool)} ainda sem pedido${pot?` · <b>${fx(pot)}</b> a ativar nas cidades abaixo da praça`:''}</p></div>`}).join('')}</div>
+  ${top.length?`<div class="card"><div class="card-hd"><div><h2>Onde está a maior oportunidade</h2><p>Cidade × faixa com mais revendedores a ativar para a cidade chegar na atividade da praça</p></div><span class="icchip t-accent">${ic('target')}</span></div>
+   <div class="pad" style="flex-direction:row;flex-wrap:wrap;gap:8px">${top.map(o=>`<span class="pch" style="padding:6px 12px;font-size:13px">${esc(o.c.n)} · ${o.f} <b class="c-bad">${fx(o.x.pot)} a ativar</b> <span class="mf">(${fx(o.x.pool)} sem pedido · ${GRN[FXG[FX.indexOf(o.f)]]} ${pct(o.x.g.tx,0)} vs praça ${pct(o.x.g.tr,0)})</span></span>`).join('')}</div></div>`:''}
+  <div class="card"><div class="card-hd"><div><h2>Mapa de calor · cidade × ciclo de inatividade</h2><p>${S.met==='gap'?'Revendedores a ativar para igualar a praça; embaixo, quantos ainda estão sem pedido':'Revendedores sem pedido no ciclo; embaixo, atividade do grupo na cidade e na praça'} · cor: atividade do grupo na cidade contra a praça</p></div>
+   <div class="hleg"><span>abaixo da praça</span><span class="bar"></span><span>acima</span></div></div>
+   ${rows.length?`<div class="tw tall" style="max-height:70vh"><table class="hm"><thead><tr><th>Cidade</th>${[...FX,'TOTAL'].map(q=>`<th class="hs${S.ordCol===q?' on':''}" data-ordcol="${q}" title="Ordenar por ${q==='TOTAL'?'Total':q}: clique de novo para inverter">${q==='TOTAL'?'Total':q} <span class="ar">${S.ordCol===q?(S.ordDir<0?'▼':'▲'):'↕'}</span></th>`).join('')}</tr></thead><tbody>
+   ${rows.map(r=>`<tr><td><p class="nm">${esc(r.c.n)} <span class="mf" style="font-weight:500">${esc(r.c.uf)}</span></p><p class="sub">${esc(r.c.er)}${r.c.pdvs.length>1?' · todos os PDVs da praça':''}</p></td>${r.cs.map(x=>cel(x)).join('')}${cel(r.t,'tc')}</tr>`).join('')}
+   <tr class="tot"><td><p class="nm">Total · ${rows.length} cidades</p></td>${tot.map(x=>`<td><b>${S.met==='gap'?(x.pot?'−'+fx(x.pot):'0'):fx(x.pool)}</b><small>${S.met==='gap'?fx(x.pool)+' sem pedido':''}</small></td>`).join('')}<td class="tc"><b>${S.met==='gap'?'−'+fx(sum(tot.map(x=>x.pot))):fx(sum(tot.map(x=>x.pool)))}</b></td></tr>
+   </tbody></table></div>`:'<p class="empty pad">Nenhuma cidade para este filtro.</p>'}</div>
+  <p class="nota">Faixa = ciclos sem comprar no início do ciclo ${esc(V.ciclo)} (A1 = comprou no ciclo anterior; A2–A3 = 2 e 3 ciclos; I4–I6 = inativas de 4 a 6 ciclos). A base de revendedores é uma foto de agora, em que quem já comprou volta a A0; por isso a faixa de quem comprou é refeita pelos pedidos do ciclo anterior e pela reativação, e a atividade é comparada por grupo (A1, A2–A3, I4–I6). Quem fez o 1º pedido neste ciclo fica fora. A ativar = quanto falta para a cidade ter, no grupo, a mesma atividade da praça, dividido entre as faixas pelo número de quem está sem pedido.</p>
+ </section>`;
+}
 function vOport(ps){
+ if(S.vis==='inat')return vOportInat(ps);
  const ids=new Set(ps.map(x=>x.id)),D=V.D;
  const cid=V.cidades.filter(c=>c.pdvs.some(i=>ids.has(i)));
  const celC=(c,q)=>{const d=c.d[q];if(!d)return null;const[b,real]=d,nec=Math.round(V.metaPapel[q]*b*curvaP(q,D));return{b,real,nec,gap:real-nec,r:b?real/b-nec/b:0}};
@@ -934,7 +978,7 @@ function vOport(ps){
  const cob=V.cobertura;
  $('view').innerHTML=`<section class="sec">
   <div class="plan-hd"><div><h2>Oportunidades por cidade e papel</h2><p>${cid.length} cidades atendidas pelos PDVs do filtro · atividade até ${ddm(dataDia(D))} contra o que cada papel deveria ter hoje</p></div>
-   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><div class="seg2" role="group" aria-label="Valor"><button class="${S.met==='gap'?'on':''}" data-met="gap">Gap (revendedores)</button><button class="${S.met==='ativ'?'on':''}" data-met="ativ">Atividade %</button></div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${visSel()}<div class="seg2" role="group" aria-label="Valor"><button class="${S.met==='gap'?'on':''}" data-met="gap">Gap (revendedores)</button><button class="${S.met==='ativ'?'on':''}" data-met="ativ">Atividade %</button></div>
    <div class="seg2" role="group" aria-label="Ordem"><button class="${k==='gap'?'on':''}" data-ord="gap">Maior gap</button><button class="${k==='base'?'on':''}" data-ord="base">Maior base</button><button class="${k==='nome'?'on':''}" data-ord="nome">A–Z</button></div></div></div>
   ${top.length?`<div class="card"><div class="card-hd"><div><h2>Onde está a maior oportunidade</h2><p>Cidade × papel com mais revendedores abaixo do ritmo</p></div><span class="icchip t-accent">${ic('target')}</span></div>
    <div class="pad" style="flex-direction:row;flex-wrap:wrap;gap:8px">${top.map(o=>`<span class="pch" style="padding:6px 12px;font-size:13px">${esc(o.c.n)} · ${esc(o.q)} <b class="c-bad">${sg(o.x.gap)}</b> <span class="mf">(${pct(o.x.real/o.x.b,0)} de ${fx(o.x.b)})</span></span>`).join('')}</div></div>`:''}
@@ -956,13 +1000,14 @@ function render(){
  $('tabs').innerHTML=[['hoje','Hoje','zap'],['oport','Oportunidades','grid-3x3']].map(([id,l,i])=>`<button class="tab ${S.tab===id?'on':''}" data-tab="${id}">${ic(i)}<span>${l}</span></button>`).join('');
  (S.tab==='oport'?vOport:vHoje)(ps);
  icons();
- if(window.PulsarUso)try{PulsarUso.registrar({pagina:'vd',aba:'Plano VD · '+(S.tab==='oport'?'Oportunidades':'Hoje'),regional:S.reg,praca:S.praca,gvo:S.gvo,loja_id:S.pdv})}catch(e){}
+ if(window.PulsarUso)try{PulsarUso.registrar({pagina:'vd',aba:'Plano VD · '+(S.tab==='oport'?'Oportunidades'+(S.vis==='inat'?' · inatividade':''):'Hoje'),regional:S.reg,praca:S.praca,gvo:S.gvo,loja_id:S.pdv})}catch(e){}
 }
 
 ['fReg','fPraca','fGcv','fGvo'].forEach((id,i)=>$(id).addEventListener('change',e=>{const ks=['reg','praca','gcv','gvo'];S[ks[i]]=e.target.value;ks.slice(i+1).forEach(k=>S[k]='');S.pdv='';S.T=null;render()}));
 $('fPdv').addEventListener('change',e=>{S.pdv=e.target.value;S.T=null;render()});
 $('fLimpar').addEventListener('click',()=>{S.reg=S.praca=S.gcv=S.gvo=S.pdv='';S.T=null;render()});
-document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data-met],[data-ord],[data-ordcol]');if(!t)return;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data-met],[data-ord],[data-ordcol],[data-vis]');if(!t)return;
+ if(t.dataset.vis){S.vis=t.dataset.vis;S.ordCol='';render();return}
  if(t.dataset.ordcol){const c=t.dataset.ordcol;if(S.ordCol===c)S.ordDir=-S.ordDir;else{S.ordCol=c;S.ordDir=-1}render();return}
  if(t.dataset.tab){S.tab=t.dataset.tab;render()}else if(t.dataset.met){S.met=t.dataset.met;render()}else if(t.dataset.ord){S.ordC=t.dataset.ord;S.ordCol='';render()}});
 
