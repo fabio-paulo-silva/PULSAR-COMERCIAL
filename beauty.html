@@ -794,17 +794,42 @@ function tabelaVarejo(ls){
 // Pedido médio e itens/pedido de cada ER comparados ao total do VD no dia (todas as ERs com meta, sem filtro)
 function mediaVD(){const ls=B.vd.lojas.filter(l=>naVisao(l.dia)),bol=sum(ls.map(l=>l.bol||0));
  return bol?{pm:sum(ls.map(l=>l.real))/bol,ipp:sum(ls.map(l=>l.it||0))/bol}:null}
+// Por ER (dia selecionado): meta de pedidos (mesma regra do quadro: últimos 6 dias equivalentes da ER, crescimento
+// dividido entre pedidos e pedido médio, teto no melhor dia) e meta de ativações (Plano VD). Comparação com o esperado até agora.
+function metaPedER(id,M){
+ const dom=x=>new Date(x+'T12:00').getDay()===0,eDom=dom(S.dia),ds=B.vd.lojas.filter(l=>l.id===id&&l.dia<S.dia&&dom(l.dia)===eDom&&(l.bol||0)>0).sort((a,b)=>a.dia<b.dia?1:-1);
+ if(!ds.length||!(M>0))return null;
+ const ult=ds.slice(0,6),qB=sum(ult.map(x=>x.bol))/ult.length,tB=sum(ult.map(x=>x.real))/sum(ult.map(x=>x.bol));
+ const qT=Math.max(qB,...ds.map(x=>x.bol)),tT=Math.max(tB,...ds.map(x=>x.real/x.bol));
+ let q=qB,tk=tB;const F=M/(qB*tB);if(F>1){q=Math.min(qT,qB*Math.sqrt(F));tk=Math.min(tT,M/q);if(q*tk<M)q=Math.min(qT,M/tk)}
+ return Math.round(q);
+}
+function ativER(id){
+ if(!VDA)return null;const x=VDA.pdvs.find(p=>p.id===id);if(!x)return null;
+ const d=Math.round((new Date(S.dia+'T12:00')-new Date(VDA.inicio+'T12:00'))/864e5)+1;if(d<1||d>VDA.nDias||d>VDA.H)return null;
+ let meta=0,real=0;VDA.papeis.forEach(q=>{const b=(x.base||{})[q]||0,nv=(x.novos||{})[q]||[];if(!b)return;
+  meta+=Math.max(0,Math.round(VDA.metaPapel[q]*b*VDA.curvaPapel[q][d])-sum(nv.slice(0,d-1)));real+=nv[d-1]||0});
+ return{meta,real};
+}
+const tomAting=x=>x>=1?'ok':x>=.85?'warn':'bad';
 function tabelaVD(ls){
  const M=mediaVD();
- const rows=ls.filter(l=>l.canal==='vd').map(l=>({...l,pm:l.bol?l.real/l.bol:null,ipp:l.bol?l.it/l.bol:null}));
+ const dia1=umDia()&&S.visao!=='mes';
+ const rows=ls.filter(l=>l.canal==='vd').map(l=>{const fr=l.meta>0?(l.esp||0)/l.meta:1,mp=dia1?metaPedER(l.id,l.meta):null,av=dia1?ativER(l.id):null;
+  return{...l,pm:l.bol?l.real/l.bol:null,ipp:l.bol?l.it/l.bol:null,fr,mp,av,aP:mp?(l.bol||0)/(mp*fr||1):null,aA:av&&av.meta?av.real/(av.meta*fr||1):null}});
+ const qtd=(real,meta,at,tit)=>meta==null?`<span class="mf">${real==null?'—':fx(real)}</span>`:`<span class="cv" style="white-space:nowrap">${fx(real)}<span class="mf" style="font-weight:500">&nbsp;/&nbsp;${fx(meta)}</span>${sinal(tomAting(at),tit)}</span>`;
+ const cPed=dia1?[{k:'aP',t:'Pedidos',r:1,v:r=>r.aP,h:r=>qtd(r.bol||0,r.mp,r.aP,r.mp?`${pct(r.aP,0)} do esperado até agora (${fx(r.mp*r.fr)} de ${fx(r.mp)})`:''),
+   tot:rs=>{const m=sum(rs.map(r=>r.mp||0)),e=sum(rs.map(r=>(r.mp||0)*r.fr)),q=tot(rs,'bol');return m?`<span style="white-space:nowrap">${fx(q)}&nbsp;/&nbsp;${fx(m)} ${sinal(tomAting(e?q/e:0),pct(e?q/e:0,0)+' do esperado até agora')}</span>`:fx(q)}},
+  {k:'aA',t:'Ativações',r:1,v:r=>r.aA,h:r=>r.av?qtd(r.av.real,r.av.meta,r.aA,`${pct(r.aA,0)} do esperado até agora (${fx(r.av.meta*r.fr)} de ${fx(r.av.meta)})`):'<span class="mf">—</span>',
+   tot:rs=>{const m=sum(rs.map(r=>r.av?r.av.meta:0)),e=sum(rs.map(r=>r.av?r.av.meta*r.fr:0)),q=sum(rs.map(r=>r.av?r.av.real:0));return m?`<span style="white-space:nowrap">${fx(q)}&nbsp;/&nbsp;${fx(m)} ${sinal(tomAting(e?q/e:0),pct(e?q/e:0,0)+' do esperado até agora')}</span>`:'—'}}]:[];
  const ind=(r,k,fmt)=>r[k]==null?'<span class="mf">—</span>':`<span class="cv">${fmt(r[k])}${sinal(tomCl(r[k],M&&M[k]),M?`Total VD: ${fmt(M[k])}`:'')}</span>`;
  const totInd=(rs,k)=>{const bol=tot(rs,'bol');if(!bol)return'—';return k==='pm'?brl(tot(rs,'real')/bol,2):fx(tot(rs,'it')/bol,1)};
  const cols=[{k:'nome',t:'ER',v:r=>r.nome,h:r=>`<p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.id)} · ${esc(r.praca)} · ${esc(r.gvo)}</p>`},...colsBase(),
   {k:'pm',t:'Pedido Médio',r:1,v:r=>r.pm,h:r=>ind(r,'pm',v=>brl(v,2)),tot:rs=>totInd(rs,'pm')},
-  {k:'ipp',t:'Itens/Pedido',r:1,v:r=>r.ipp,h:r=>ind(r,'ipp',v=>fx(v,1)),tot:rs=>totInd(rs,'ipp')},
+  {k:'ipp',t:'Itens/Pedido',r:1,v:r=>r.ipp,h:r=>ind(r,'ipp',v=>fx(v,1)),tot:rs=>totInd(rs,'ipp')},...cPed,
   colGap];
  const chips=M?`<div class="cl"><span>Total VD no dia · Pedido médio <b>${brl(M.pm,2)}</b> · Itens/pedido <b>${fx(M.ipp,1)}</b></span></div>`:'';
- const legVD=`<div class="tleg" style="border-top:0;padding-top:0"><span>Pedido médio e itens/pedido comparados ao total do VD no dia:</span><span>${sinal('ok')}no total ou melhor</span><span>${sinal('warn')}até 5% abaixo</span><span>${sinal('bad')}mais de 5% abaixo</span></div>`;
+ const legVD=`<div class="tleg" style="border-top:0;padding-top:0"><span>Pedido médio e itens/pedido comparados ao total do VD no dia:</span><span>${sinal('ok')}no total ou melhor</span><span>${sinal('warn')}até 5% abaixo</span><span>${sinal('bad')}mais de 5% abaixo</span></div>`+(umDia()&&S.visao!=='mes'?`<div class="tleg" style="border-top:0;padding-top:0"><span>Pedidos e ativações: realizado / meta do dia, comparado ao esperado até agora:</span><span>${sinal('ok')}batendo</span><span>${sinal('warn')}parcial (85% a 99%)</span><span>${sinal('bad')}abaixo de 85%</span></div>`:'');
  return tabela('vd',`ERs · VD (${rows.length})`,'',cols,rows,chips,LEG+legVD);
 }
 // Consultores (Varejo): meta própria diarizada no formato da loja (painel do mês) × realizado do dia ou do mês até o dia.
