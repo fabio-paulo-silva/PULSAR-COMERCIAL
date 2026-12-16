@@ -826,8 +826,14 @@ function kpis(ps){
  const ini=dataDia(1).getDate()-1,ate=dom-1;          // dias do mês já fechados no ciclo
  const rec=sum(rs.map(r=>sum(r.real.slice(ini,ate)))),ped=sum(rs.map(r=>sum(r.ped.slice(ini,ate))));
  const pm=ped?rec/ped:0;
- const ult=[];for(let d=ate-1;d>=ini&&ult.length<6;d--){if(new Date(dataDia(1).getFullYear(),dataDia(1).getMonth(),d+1).getDay()===0)continue;const p=sum(rs.map(r=>r.ped[d]));if(p>0)ult.push(p)}
- const pedDia=ult.length?sum(ult)/ult.length:0;
+ // pedidos/dia de referência: cada ER tem a média dos últimos 6 dias úteis (sem domingo); a referência de cada ER é a
+ // MEDIANA das ERs da sua praça (ER muito grande ou muito pequena não distorce); soma-se para os PDVs do filtro.
+ const dl=[];for(let d=ate-1;d>=ini&&dl.length<6;d--){if(new Date(dataDia(1).getFullYear(),dataDia(1).getMonth(),d+1).getDay()===0)continue;if(sum(V.pdvs.filter(x=>x.rs).map(x=>x.rs.ped[d]))>0)dl.push(d)}
+ const pedEr=x=>x.rs&&dl.length?sum(dl.map(d=>x.rs.ped[d]||0))/dl.length:0;
+ const med=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):0};
+ const medPraca={};[...new Set(V.pdvs.map(x=>x.praca))].forEach(pr=>{medPraca[pr]=med(V.pdvs.filter(x=>x.praca===pr).map(pedEr).filter(v=>v>0))});
+ const comPed=ps.filter(x=>x.rs),pedDia=sum(comPed.map(x=>medPraca[x.praca]||0)),pedReal=sum(comPed.map(pedEr));
+ const ult=dl;
  const pedNec=pm?metaDia/pm:0,pmNec=pedDia?metaDia/pedDia:0;
  const cs=soma(ps.flatMap(x=>V.papeis.map(q=>cel(x,q))));
  const atv=cs.b?cs.real/cs.b:0,nec=cs.b?cs.necD/cs.b:0,meta=cs.b?cs.meta/cs.b:0,falta=Math.max(0,Math.round(cs.meta)-cs.real);
@@ -835,8 +841,8 @@ function kpis(ps){
  $('kpis').className='kpis k3';
  $('kpis').innerHTML=`
   <div class="card kpi"><p class="lbl">Meta do dia com GAP · ${ddm(dataDia(H))}</p><p class="val">${kbrl(metaDia)}</p><p class="kl">meta oficial ${kbrl(metaOf)}${metaDia>metaOf+1?` + GAP ${kbrl(metaDia-metaOf)}`:' · sem GAP'}${realHoje?` · realizado até agora ${kbrl(realHoje)} (${pct(metaDia?realHoje/metaDia:0)})`:''}</p></div>
-  <div class="card kpi"><p class="lbl">Pedidos necessários</p><p class="val">${fx(pedNec)}</p><p class="kl">para a meta com GAP, no pedido médio do ciclo (${brl(pm,2)}) · média recente ${fx(pedDia)} pedidos/dia</p></div>
-  <div class="card kpi"><p class="lbl">Pedido médio necessário</p><p class="val ${pmNec>pm*1.05?'c-bad':''}">${brl(pmNec,2)}</p><p class="kl">com ${fx(pedDia)} pedidos/dia (média dos últimos ${ult.length} dias úteis) · hoje o ciclo está em ${brl(pm,2)}</p></div>
+  <div class="card kpi"><p class="lbl">Pedidos necessários</p><p class="val">${fx(pedNec)}</p><p class="kl">para a meta com GAP, no pedido médio do ciclo (${brl(pm,2)}) · referência ${fx(pedDia)} pedidos/dia</p></div>
+  <div class="card kpi"><p class="lbl">Pedido médio necessário</p><p class="val ${pmNec>pm*1.05?'c-bad':''}">${brl(pmNec,2)}</p><p class="kl">com ${fx(pedDia)} pedidos/dia: cada ER pela mediana das ERs da sua praça (média dos últimos ${ult.length} dias úteis; realizado ${fx(pedReal)}/dia) · hoje o ciclo está em ${brl(pm,2)}</p></div>
   <div class="card kpi"><p class="lbl">Atividade do ciclo</p><p class="val ${cs.gap>=0?'c-ok':'c-bad'}">${pct(atv)}</p><p class="kl">deveria estar ${pct(nec)} · <span class="stt ${st}">${stt} ${pp(atv-nec)}</span></p></div>
   <div class="card kpi"><p class="lbl">Ativar hoje para ficar no ritmo</p><p class="val">${fx(sum(ps.flatMap(x=>V.papeis.map(q=>cel(x,q).need))))}</p><p class="kl">${cs.hoje?`${fx(cs.hoje)} já ativaram hoje · `:''}faltam ${fx(falta)} para a meta (${pct(meta,0)}) · ${fx(falta/Math.max(1,V.nDias-D))} por dia até ${ddm(dataDia(V.nDias))}</p></div>`;
 }
