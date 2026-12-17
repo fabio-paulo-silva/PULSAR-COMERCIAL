@@ -835,6 +835,11 @@ dialog .hd h3{font-size:18px}
       <div class="fld"><label for="fPdv">PDV / ER</label><select id="fPdv"></select></div>
       <button class="btn ghost sm" type="button" id="fLimpar" style="align-self:flex-end"><i data-lucide="rotate-ccw"></i>Limpar</button>
     </div>
+    <div class="datas">
+      <div class="dh"><span class="dl"><i data-lucide="calendar-days"></i>Dia</span><span class="per" id="perTxt"></span></div>
+      <div class="dias" id="fDias" role="group" aria-label="Dias do mês"></div>
+      <div class="legend dleg"><span><i class="dl-ok"></i>Bateu a meta do dia</span><span><i class="dl-mid"></i>90 a 99%</span><span><i class="dl-no"></i>Abaixo de 90%</span><span><i class="dl-fut"></i>Futuro</span></div>
+    </div>
   </section>
   <div class="kpitop"><a class="pulsebtn" id="lnkDia" href="beauty.html?canal=vd" title="Abrir o Acompanhamento Diário na aba VD"><span class="dot"></span><i data-lucide="gauge"></i>Acompanhamento do dia</a></div>
   <section class="kpis" id="kpis"></section>
@@ -1153,11 +1158,21 @@ function vOport(ps){
  </section>`;
 }
 
+// Dias do mês como no Painel do Varejo: cor = realizado ÷ meta do dia (oficial) dos PDVs do filtro; hoje = dia do plano
+function fillDias(ps){
+ const DS=['D','S','T','Q','Q','S','S'],d0=dataDia(1),ano=d0.getFullYear(),mes=d0.getMonth(),nM=new Date(ano,mes+1,0).getDate();
+ const hj=dataDia(V.H).getDate(),fech=dataDia(V.D).getDate(),rs=ps.filter(x=>x.rs).map(x=>x.rs),pd=n=>String(n).padStart(2,'0');
+ $('fDias').innerHTML=Array.from({length:nM},(_,i)=>{const d=i+1,w=new Date(ano,mes,d).getDay(),mt=sum(rs.map(r=>r.meta[i]||0)),rv=sum(rs.map(r=>r.real[i]||0));
+  const r=d<hj&&mt>0?rv/mt:null,cl=r==null?'':r>=1?'r-ok':r>=.9?'r-mid':'r-no';
+  return `<span class="dia ${d===hj?'on hj':''} ${w===0?'fds':''} ${d>hj?'fut':''} ${cl}" title="${pd(d)}/${pd(mes+1)}${r!=null?` · ${pct(r)} da meta do dia (${kbrl(rv)} de ${kbrl(mt)})`:d===hj?' · hoje':' · futuro'}"><b>${pd(d)}</b><small>${d===hj?'hoje':DS[w]}</small></span>`}).join('');
+ const DW=['dom','seg','ter','qua','qui','sex','sáb'];
+ $('perTxt').textContent=`Objetivos de ${DW[dataDia(V.H).getDay()]} ${ddm(dataDia(V.H))} · resultado até ${ddm(dataDia(V.D))}`;
+}
 function render(){
  fillFiltros();lembrar();
  {const q=new URLSearchParams({canal:'vd'});if(S.pdv)q.set('loja',S.pdv);else{if(S.reg)q.set('reg',S.reg);if(S.praca)q.set('praca',S.praca);if(S.gvo)q.set('gvo',S.gvo)}$('lnkDia').href='beauty.html?'+q}
  const ps=pdvsF();
- kpis(ps);
+ kpis(ps);fillDias(ps);
  $('tabs').innerHTML=[['hoje','Hoje','zap'],['oport','Oportunidades','grid-3x3']].map(([id,l,i])=>`<button class="tab ${S.tab===id?'on':''}" data-tab="${id}">${ic(i)}<span>${l}</span></button>`).join('');
  (S.tab==='oport'?vOport:vHoje)(ps);
  icons();
