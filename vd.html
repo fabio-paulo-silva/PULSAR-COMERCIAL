@@ -918,7 +918,8 @@ function fillFiltros(){
 }
 
 function kpis(ps){
- const H=V.H,dom=dataDia(H).getDate(),D=V.D;
+ // dia escolhido na faixa de dias (S.dsel = dia do ciclo); sem escolha = dia do plano. Resultado sempre até a véspera do dia.
+ const H=S.dsel&&S.dsel<V.H?S.dsel:V.H,dom=dataDia(H).getDate(),D=H-1,past=H<V.H;
  const rs=ps.filter(x=>x.rs).map(x=>x.rs);
  // meta com GAP (mesma regra do Acompanhamento Diário): o que faltou até a véspera, por PDV, é distribuído
  // do dia até o fim do mês pelo peso da meta de cada dia. meta com GAP = meta do dia + GAP × meta do dia ÷ meta dos dias que faltam.
@@ -937,8 +938,9 @@ function kpis(ps){
  const pmBase=ult.length&&sum(ult.map(u=>u.pd))?recBase/sum(ult.map(u=>u.pd)):pm;
  const pedTeto=Math.max(pedBase,...uteis.map(u=>u.pd)),pmTeto=Math.max(pmBase,...uteis.map(u=>u.pd?u.rv/u.pd:0));
  // Cada ativação é 1 pedido a mais: base = recompra (pedidos − ativações de cada dia) + ativações de hoje
- const ativD=d=>{const k=d-ini+1;if(k<1||k>=H)return null;return sum(ps.flatMap(x=>Object.values(x.novos||{}).map(nv=>nv[k-1]||0)))};
- const ativHoje=sum(ps.flatMap(x=>V.papeis.map(q=>cel(x,q).need)));
+ const ativD=d=>{const k=d-ini+1;if(k<1||k>=V.H)return null;return sum(ps.flatMap(x=>Object.values(x.novos||{}).map(nv=>nv[k-1]||0)))};
+ const ativHoje=past?(ativD(dom-1)||0):sum(ps.flatMap(x=>V.papeis.map(q=>cel(x,q).need)));
+ const pedDia=sum(rs.map(r=>r.ped[dom-1]||0));
  const aK=ult.map(u=>ativD(u.d)),kn=ult.filter((u,i)=>aK[i]!=null),prA=sum(kn.map(u=>u.pd))?sum(aK.filter(v=>v!=null))/sum(kn.map(u=>u.pd)):0;
  const recompra=ult.length?sum(ult.map((u,i)=>Math.max(0,u.pd-(aK[i]!=null?aK[i]:u.pd*prA))))/ult.length:0;
  const pedB2=recompra+ativHoje,pedT2=Math.max(pedB2,pedTeto);
@@ -963,16 +965,17 @@ function kpis(ps){
    <p class="kl"><b>Meta do mês ${kbrl(metaMes)}</b></p></div>
   <div class="card kpi st-${stP}"><p class="lbl">Projeção</p><p class="val ${stP==='ok'?'c-ok':stP==='warn'?'c-warn':'c-bad'}">${pct(proj)}</p>
    ${chip(stP,stP==='ok'?'Fecha acima':stP==='warn'?'No limite':'Fecha abaixo',stP==='ok'?'circle-check':'triangle-alert')}</div>
-  <div class="card kpi hero"><div class="top"><p class="lbl">Meta de hoje · ${ddm(dataDia(H))}</p>${chip(recup>1?'bad':'ok',recup>1?'Recuperar':'No ritmo',recup>1?'alarm-clock':'circle-check')}</div>
+  <div class="card kpi hero"><div class="top"><p class="lbl">${past?'Meta do dia':'Meta de hoje'} · ${ddm(dataDia(H))}</p>${past?chip(realHoje>=metaDia?'ok':'bad',realHoje>=metaDia?'Bateu':'Não bateu',realHoje>=metaDia?'circle-check':'circle-x'):chip(recup>1?'bad':'ok',recup>1?'Recuperar':'No ritmo',recup>1?'alarm-clock':'circle-check')}</div>
    <p class="val">${kbrl(metaDia)} <small class="hsub">${fx(pedS)} pedidos</small></p>
-   ${realHoje?`<p class="hreal">Realizado até agora: <b>${kbrl(realHoje)}</b> · ${pct(metaDia?realHoje/metaDia:0)} do objetivo</p>`:''}
-   <p class="hnota hf"><span>Meta de hoje = meta do dia + gap de cada ER distribuído pelos dias que faltam (igual ao Acompanhamento Diário)</span><b>${brl(metaDia)} = ${brl(metaOf)} + ${brl(recup)}</b>
-    <small>${gapPos>1?`Gap até ontem de ${fx(nAb)} ER${nAb>1?'s':''} abaixo da meta: ${brl(gapPos)}${gapR>0?` · no total o filtro está ${brl(gapR)} acima, mas o gap é contado ER por ER (quem está acima não compensa quem está abaixo)`:''}`:'Sem gap: todas as ERs no ritmo até ontem'}</small></p>
+   ${past?`<p class="hreal">Realizado no dia: <b>${kbrl(realHoje)}</b> · ${pct(metaDia?realHoje/metaDia:0)} do objetivo · ${fx(pedDia)} pedidos · <a href="#" data-dsel="0" style="color:inherit;text-decoration:underline">voltar para hoje</a></p>`:''}
+   ${!past&&realHoje?`<p class="hreal">Realizado até agora: <b>${kbrl(realHoje)}</b> · ${pct(metaDia?realHoje/metaDia:0)} do objetivo</p>`:''}
+   <p class="hnota hf"><span>${past?'Objetivo do dia':'Meta de hoje'} = meta do dia + gap de cada ER distribuído pelos dias que faltam (igual ao Acompanhamento Diário)</span><b>${brl(metaDia)} = ${brl(metaOf)} + ${brl(recup)}</b>
+    <small>${gapPos>1?`Gap até ${past?'a véspera':'ontem'} de ${fx(nAb)} ER${nAb>1?'s':''} abaixo da meta: ${brl(gapPos)}${gapR>0?` · no total o filtro está ${brl(gapR)} acima, mas o gap é contado ER por ER (quem está acima não compensa quem está abaixo)`:''}`:`Sem gap: todas as ERs no ritmo até ${past?'a véspera':'ontem'}`}</small></p>
    <div class="hgrid">
-    <div title="${fx(recompra)} de recompra (média dos últimos ${ult.length} dias úteis, sem as ativações) + ${fx(ativHoje)} ativações de hoje"><span>Pedidos necessários</span><b>${fx(pedS)}</b><small>${fx(recompra)} recompra + ${fx(ativHoje)} ativações</small></div>
+    <div title="${fx(recompra)} de recompra (média dos últimos ${ult.length} dias úteis, sem as ativações) + ${fx(ativHoje)} ativações de hoje"><span>Pedidos necessários</span><b>${fx(pedS)}</b><small>${past?`realizado ${fx(pedDia)} · `:''}${fx(recompra)} recompra + ${fx(ativHoje)} ativações</small></div>
     <div><span>Pedido médio necessário</span><b>${brl(pmS)}</b><small>últimos dias ${brl(pmBase)}${acima>1?` · ${kbrl(acima)} além do melhor dia`:''}</small></div>
     <div><span>Atividade do ciclo</span><b>${pct(atv)}</b><small>deveria ${pct(nec)} · ${stt.toLowerCase()} ${pp(atv-nec)}</small></div>
-    <div><span>Ativar hoje</span><b>${fx(ativHoje)}</b><small>${cs.hoje?`${fx(cs.hoje)} já ativaram hoje`:'para ficar no ritmo'}</small></div>
+    ${past?`<div><span>Ativações no dia</span><b>${fx(ativHoje)}</b><small>revendedores que fizeram o 1º pedido do ciclo</small></div>`:`<div><span>Ativar hoje</span><b>${fx(ativHoje)}</b><small>${cs.hoje?`${fx(cs.hoje)} já ativaram hoje`:'para ficar no ritmo'}</small></div>`}
    </div></div>`;
 }
 
@@ -1161,13 +1164,16 @@ function vOport(ps){
 // Dias do mês como no Painel do Varejo: cor = realizado ÷ meta do dia (oficial) dos PDVs do filtro; hoje = dia do plano
 function fillDias(ps){
  const DS=['D','S','T','Q','Q','S','S'],d0=dataDia(1),ano=d0.getFullYear(),mes=d0.getMonth(),nM=new Date(ano,mes+1,0).getDate();
+ const ini=dataDia(1).getDate()-1,sel=S.dsel&&S.dsel<V.H?S.dsel:0,hR=sel||V.H;
  const hj=dataDia(V.H).getDate(),fech=dataDia(V.D).getDate(),rs=ps.filter(x=>x.rs).map(x=>x.rs),pd=n=>String(n).padStart(2,'0');
  $('fDias').innerHTML=Array.from({length:nM},(_,i)=>{const d=i+1,w=new Date(ano,mes,d).getDay(),mt=sum(rs.map(r=>r.meta[i]||0)),rv=sum(rs.map(r=>r.real[i]||0));
   const r=d<hj&&mt>0?rv/mt:null,cl=r==null?'':r>=1?'r-ok':r>=.9?'r-mid':'r-no';
-  return `<span class="dia ${d===hj?'on hj':''} ${w===0?'fds':''} ${d>hj?'fut':''} ${cl}" title="${pd(d)}/${pd(mes+1)}${r!=null?` · ${pct(r)} da meta do dia (${kbrl(rv)} de ${kbrl(mt)})`:d===hj?' · hoje':' · futuro'}"><b>${pd(d)}</b><small>${d===hj?'hoje':DS[w]}</small></span>`}).join('');
+  const h=d-ini,on=sel?h===sel:d===hj,ok=d<=hj&&h>=1;
+  return `<${ok?'button type="button"':'span'} class="dia ${on?'on':''} ${d===hj?'hj':''} ${w===0?'fds':''} ${d>hj?'fut':''} ${cl}" ${ok?`data-dsel="${d===hj?0:h}" aria-pressed="${on}"`:''} title="${pd(d)}/${pd(mes+1)}${r!=null?` · ${pct(r)} da meta do dia (${kbrl(rv)} de ${kbrl(mt)})`:d===hj?' · hoje':' · futuro'}"><b>${pd(d)}</b><small>${d===hj?'hoje':DS[w]}</small></${ok?'button':'span'}>`}).join('');
  const DW=['dom','seg','ter','qua','qui','sex','sáb'];
- $('perTxt').textContent=`Objetivos de ${DW[dataDia(V.H).getDay()]} ${ddm(dataDia(V.H))} · resultado até ${ddm(dataDia(V.D))}`;
+ $('perTxt').textContent=`Objetivos de ${DW[dataDia(hR).getDay()]} ${ddm(dataDia(hR))} · resultado até ${ddm(dataDia(hR-1))}${sel?' · o plano de ativação abaixo continua sendo o de hoje':''}`;
 }
+document.addEventListener('click',e=>{const b=e.target.closest('[data-dsel]');if(!b)return;e.preventDefault();S.dsel=+b.dataset.dsel||0;render()});
 function render(){
  fillFiltros();lembrar();
  {const q=new URLSearchParams({canal:'vd'});if(S.pdv)q.set('loja',S.pdv);else{if(S.reg)q.set('reg',S.reg);if(S.praca)q.set('praca',S.praca);if(S.gvo)q.set('gvo',S.gvo)}$('lnkDia').href='beauty.html?'+q}
