@@ -130,6 +130,8 @@ th.s{cursor:pointer;user-select:none} th.s:hover{color:var(--foreground)} th.on{
 td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:middle;white-space:nowrap}
 /* consultores: colunas compactas e valores centralizados (cabe sem rolar para o lado) */
 @media (min-width:761px){table.tb.tb-cons th,table.tb.tb-cons td{padding:6px 3px;text-align:center}table.tb.tb-cons th{font-size:10px;letter-spacing:0;white-space:normal;line-height:1.2}table.tb.tb-cons td{font-size:12.5px}table.tb.tb-cons td.c-nome,table.tb.tb-cons th[data-k=nome]{text-align:left}table.tb.tb-cons td.c-nome .nm{white-space:normal;min-width:0}table.tb.tb-cons td.c-nome{min-width:120px;max-width:165px;white-space:normal}table.tb.tb-cons td.c-nome .sub{white-space:normal;font-size:12px}table.tb.tb-cons th:first-child,table.tb.tb-cons td.c-pos{padding-inline:2px;width:18px;font-size:11px}table.tb.tb-cons .scT{min-width:34px;padding:2px 6px}table.tb.tb-cons td .sub{font-size:11px}table.tb.tb-cons td.c-onde{white-space:normal;min-width:90px;font-size:12px}}
+/* Lojas · Varejo: 12 colunas cabem sem rolar para o lado */
+@media (min-width:761px){table.tb.tb-varejo th,table.tb.tb-varejo td{padding:8px 5px}table.tb.tb-varejo th{white-space:normal;line-height:1.2;font-size:10.5px}table.tb.tb-varejo td{font-size:12.5px}table.tb.tb-varejo td.c-nome{min-width:130px;max-width:190px;white-space:normal}table.tb.tb-varejo td.c-nome .sub{white-space:normal;font-size:11px}table.tb.tb-varejo th[data-k=dg]{min-width:78px}}
 .r{text-align:right}
 tr.click{cursor:pointer} tr.click:hover td{background:var(--muted)}
 .nm{font-weight:700} .sub{font-size:12px;color:var(--muted-fg)}
@@ -346,6 +348,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
   .tb td.c-nome{grid-column:1/-1;justify-content:flex-start;align-items:flex-start}
   .tb td.c-nome::before{content:counter(pos) "º";font-family:var(--font-display);font-size:14px;color:var(--primary);min-width:28px}
   .tb td.c-gap{grid-column:1/-1;border-top:1px dashed var(--border);padding-top:6px}
+  .tb.tb-varejo td.c-dg{grid-column:1/-1;flex-direction:row!important;justify-content:space-between!important;align-items:center!important}
   .tb .nm{min-width:0;flex:1}
   .tb td.c-nome{flex-wrap:wrap;column-gap:0}
   .tb td.c-nome .sub{flex-basis:100%;padding-left:28px;white-space:normal}
@@ -795,7 +798,16 @@ const LEGV=`<div class="tleg" style="border-top:0;padding-top:0"><span>BM, IPB e
 
 function tabelaVarejo(ls){
  const M=mediasCluster();
- const rows=ls.filter(l=>l.canal==='varejo').map(l=>({...l,bm:l.bol?l.real/l.bol:null,ipb:l.bol?l.it/l.bol:null,pb1:l.bol?l.b1/l.bol:null,m:M[l.cluster||'Sem cluster']}));
+ // BT e BP da loja = soma dos consultores dela nos dias do filtro (taxas aplicadas aos boletos da loja)
+ const CB={};if(B.consultores)for(const [id,d,,,b,,,bt,bp,bpe] of B.consultores.linhas){if(!S.sel.has(d))continue;const lj=(B.consultores.info[id]||[])[1];if(!lj)continue;
+  const o=CB[lj]=CB[lj]||{bol:0,bt:0,bp:0,bpe:0};o.bol+=b||0;o.bt+=bt||0;o.bp+=bp||0;o.bpe+=bpe||0}
+ const rows=ls.filter(l=>l.canal==='varejo').map(l=>{const m=M[l.cluster||'Sem cluster'],c=CB[l.id],k=c&&c.bol?l.bol/c.bol:0;
+  const x={...l,bm:l.bol?l.real/l.bol:null,ipb:l.bol?l.it/l.bol:null,pb1:l.bol?l.b1/l.bol:null,m,
+   bt:c&&c.bol?c.bt*k:0,bp:c&&c.bpe?c.bp*k:0,bpe:c&&c.bpe?c.bpe*k:0,temBT:!!(c&&c.bol)};
+  // deixou de realizar: mesmos indicadores do consultor, contra a média do cluster da loja
+  x.ref=m&&m.ipb?{ipb:m.ipb,pm:m.bm/m.ipb,b1:m.b1}:null;
+  const d=deixouGanhar(x);x.dg=d?d.v:null;x.alav=d?d.alav:[];return x});
+ const rotDG=S.visao!=='mes'&&umDia()&&S.dia===ultimoDado()?'Deixou de realizar hoje':'Deixou de realizar no período';
  const kpiCl=(r,k,fmt,menor)=>r[k]==null?'<span class="mf">—</span>':`<span class="cv">${fmt(r[k])}${sinal(tomCl(r[k],r.m&&r.m[k],menor),r.m?`Média ${r.cluster}: ${fmt(r.m[k])}`:'')}</span>`;
  const totInd=(rs,k)=>{const bol=tot(rs,'bol');if(!bol)return'—';return k==='bm'?brl(tot(rs,'real')/bol,2):k==='ipb'?fx(tot(rs,'it')/bol,2):pct(tot(rs,'b1')/bol,1)};
  const cols=[{k:'nome',t:'Loja',v:r=>r.nome,h:r=>`<p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.id)} · ${esc(r.cluster||'—')} · ${esc(r.praca)} · ${esc(r.gvo)}</p>`},
@@ -803,8 +815,11 @@ function tabelaVarejo(ls){
   {k:'bm',t:'Boleto Médio',r:1,v:r=>r.bm,h:r=>kpiCl(r,'bm',v=>brl(v,2)),tot:rs=>totInd(rs,'bm')},
   {k:'ipb',t:'Itens/Boleto',r:1,v:r=>r.ipb,h:r=>kpiCl(r,'ipb',v=>fx(v,2)),tot:rs=>totInd(rs,'ipb')},
   {k:'pb1',t:'% B1',r:1,v:r=>r.pb1,h:r=>{const x={...r,m:r.m&&{pb1:r.m.b1}};return kpiCl(x,'pb1',v=>pct(v,1),true)},tot:rs=>totInd(rs,'b1')},
-  colGap];
- const chips=`<div class="cl"><span>BM, Itens/Boleto e % B1 comparados com a média do cluster da loja</span></div>`;
+  {k:'bp',t:'BP',r:1,v:r=>r.bpe?r.bp/r.bpe:null,h:r=>r.bpe?`<span class="${r.bp/r.bpe>=META_BP?'c-ok':'c-bad'}">${pct(r.bp/r.bpe)}</span>`:TRACO,tot:rs=>tot(rs,'bpe')?pct(tot(rs,'bp')/tot(rs,'bpe')):TRACO},
+  {k:'bt',t:'BT',r:1,v:r=>r.temBT&&r.bol?r.bt/r.bol:null,h:r=>r.temBT&&r.bol?`<span class="${r.bt/r.bol>=META_BT?'c-ok':'c-bad'}">${pct(r.bt/r.bol)}</span>`:TRACO,tot:rs=>{const q=rs.filter(r=>r.temBT);return tot(q,'bol')?pct(tot(q,'bt')/tot(q,'bol')):TRACO}},
+  colGap,
+  {k:'dg',t:rotDG,r:1,v:r=>r.dg,h:r=>r.dg==null?TRACO:r.dg>.5?`<b class="c-bad" title="${esc(r.alav.map(([n,v])=>n+' '+kbrl(v)).join(' · '))}">${brl(r.dg,0)}</b>`:'<span class="c-ok">—</span>',tot:rs=>`<b class="c-bad">${brl(tot(rs.filter(r=>r.dg!=null),'dg'),0)}</b>`}];
+ const chips=`<div class="cl"><span>BM, Itens/Boleto e % B1 comparados com a média do cluster da loja</span><span>BT meta ${pct(META_BT)} · BP meta ${pct(META_BP)}</span><span>Deixou de realizar = IPB, preço médio e % B1 abaixo do cluster + BT e BP abaixo da meta, em R$ (passe o mouse para ver onde)</span></div>`;
  return tabela('varejo',`Lojas · Varejo (${rows.length})`,`Varejo até ${B.varejo.ate[S.dia]||'—'}`,cols,rows,chips,LEG+LEGV);
 }
 // Pedido médio e itens/pedido de cada ER comparados ao total do VD no dia (todas as ERs com meta, sem filtro)
