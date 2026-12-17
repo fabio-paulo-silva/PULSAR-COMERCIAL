@@ -824,11 +824,20 @@ function metaPedER(id,M){
  let q=qB,tk=tB;const F=M/(qB*tB);if(F>1){q=Math.min(qT,qB*Math.sqrt(F));tk=Math.min(tT,M/q);if(q*tk<M)q=Math.min(qT,M/tk)}
  return Math.round(q);
 }
+// Ativações do dia por papel: o maior entre (a) o atraso até hoje na curva da meta e (b) a média diária que falta para
+// chegar no alvo do ciclo, espalhada pelos dias restantes na curva do papel. Alvo = meta do papel; se a tendência
+// (ativos ÷ curva até ontem) já chega nela, alvo = tendência arredondada para baixo + 1 p.p. Teto = quem ainda não comprou.
+function ativNeed(mp,b,real,cD,cH){
+ if(!b)return 0;const atraso=Math.max(0,Math.round(mp*b*cH)-real),resto=1-cD;
+ const tend=cD>0?real/cD/b:0,alvo=tend>=mp?Math.floor(tend*100+1e-9)/100+.01:mp;
+ const media=resto>0&&cH>cD?Math.max(0,Math.round((alvo*b-real)*(cH-cD)/resto)):0;
+ return Math.min(Math.max(0,b-real),Math.max(atraso,media));
+}
 function ativER(id){
  if(!VDA)return null;const x=VDA.pdvs.find(p=>p.id===id);if(!x)return null;
  const d=Math.round((new Date(S.dia+'T12:00')-new Date(VDA.inicio+'T12:00'))/864e5)+1;if(d<1||d>VDA.nDias||d>VDA.H)return null;
  let meta=0,real=0;VDA.papeis.forEach(q=>{const b=(x.base||{})[q]||0,nv=(x.novos||{})[q]||[];if(!b)return;
-  meta+=Math.max(0,Math.round(VDA.metaPapel[q]*b*VDA.curvaPapel[q][d])-sum(nv.slice(0,d-1)));real+=nv[d-1]||0});
+  const cv=VDA.curvaPapel[q],ix=k=>cv[Math.max(0,Math.min(VDA.nDias,k))];meta+=ativNeed(VDA.metaPapel[q],b,sum(nv.slice(0,d-1)),ix(d-1),ix(d));real+=nv[d-1]||0});
  return{meta,real};
 }
 const tomAting=x=>x>=1?'ok':x>=.85?'warn':'bad';
