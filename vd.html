@@ -880,12 +880,21 @@ const passa=x=>!(S.reg&&x.regional!==S.reg||S.praca&&x.praca!==S.praca||S.gcv&&x
 const pdvsF=()=>V.pdvs.filter(passa);
 const curvaP=(q,d)=>V.curvaPapel[q][Math.max(0,Math.min(V.nDias,d))];
 
+// Ativações do dia por papel: o maior entre (a) o atraso até hoje na curva da meta e (b) a média diária que falta para
+// chegar no alvo do ciclo, espalhada pelos dias restantes na curva do papel. Alvo = meta do papel; se a tendência
+// (ativos ÷ curva até ontem) já chega nela, alvo = tendência arredondada para baixo + 1 p.p. Teto = quem ainda não comprou.
+function ativNeed(mp,b,real,cD,cH){
+ if(!b)return 0;const atraso=Math.max(0,Math.round(mp*b*cH)-real),resto=1-cD;
+ const tend=cD>0?real/cD/b:0,alvo=tend>=mp?Math.floor(tend*100+1e-9)/100+.01:mp;
+ const media=resto>0&&cH>cD?Math.max(0,Math.round((alvo*b-real)*(cH-cD)/resto)):0;
+ return Math.min(Math.max(0,b-real),Math.max(atraso,media));
+}
 // Célula PDV × Papel: meta % do papel, curva do papel (§8 das regras)
 function cel(x,q){
  const b=(x.base||{})[q]||0,nv=(x.novos||{})[q]||[],D=V.D,H=V.H;
  const real=sum(nv.slice(0,D)),hoje=nv[H-1]||0,meta=V.metaPapel[q]*b;
  const necD=Math.round(meta*curvaP(q,D)),necH=Math.round(meta*curvaP(q,H));
- return{b,real,hoje,meta,necD,necH,need:Math.max(0,necH-real),pool:Math.max(0,b-real),gap:real-necD};
+ return{b,real,hoje,meta,necD,necH,need:ativNeed(V.metaPapel[q],b,real,curvaP(q,D),curvaP(q,H)),pool:Math.max(0,b-real),gap:real-necD};
 }
 const soma=cs=>cs.reduce((t,c)=>{for(const k in c)t[k]=(t[k]||0)+c[k];return t},{});
 // atingimento = ativos ÷ deveria hoje: 100% ou mais = acima; acima de 95% até 99,99% = perto; até 95% = abaixo
