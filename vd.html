@@ -1099,6 +1099,19 @@ function vOportInat(ps){
  const ppG=[0,1,2].map(k=>{const m={};cid.forEach(c=>FX.forEach((f,j)=>{if(FXG[j]!==k)return;Object.entries((c.i.pp||[])[j]||{}).forEach(([q,n])=>m[q]=(m[q]||0)+n)}));
   return V.papeis.filter(q=>m[q]).map(q=>({q,n:m[q],r:rpaP(q),v:m[q]*rpaP(q)})).sort((a,b)=>b.v-a.v)});
  const recG=ppG.map(l=>sum(l.map(x=>x.v)));
+ // Papel × faixa: sem pedido de cada papel em cada faixa (cidades do filtro) e potencial = sem pedido × RPA do papel
+ const PQ=V.papeis.map(q=>{const n=FX.map((f,j)=>sum(cid.map(c=>((c.i.pp||[])[j]||{})[q]||0)));return{q,n,v:n.map(x=>x*rpaP(q))}}).filter(o=>sum(o.n)>0);
+ const PV=o=>REC?o.v:o.n,PRK=rank(PQ.flatMap(o=>PV(o))),PRT=rank(PQ.map(o=>sum(PV(o))));
+ PQ.sort((a,b)=>sum(PV(b))-sum(PV(a)));
+ const celPQ=(o,j,tc)=>{const n=j==null?sum(o.n):o.n[j],v=j==null?sum(o.v):o.v[j],m=REC?v:n;
+  return `<td class="${tc||''} ${n?'':'z'}" style="${n?corVol(m,tc?PRT:PRK,REC):'background:var(--muted)'}" title="${fx(n)} sem pedido × RPA ${brl(rpaP(o.q))} = ${brl(v)} de potencial">${n?`${REC?brlK(v):fx(n)}<small>${REC?fx(n)+' rev.':brlK(v)}</small>`:'—'}</td>`};
+ const tPQ=FX.map((f,j)=>({n:sum(PQ.map(o=>o.n[j])),v:sum(PQ.map(o=>o.v[j]))}));
+ const cardPapel=PQ.length?`<div class="card"><div class="card-hd"><div><h2>${REC?'Receita em potencial · papel × faixa':'Sem pedido · papel × faixa'}</h2><p>${REC?'Revendedores sem pedido × RPA do papel · embaixo, quantos revendedores':'Revendedores que ainda não compraram no ciclo · embaixo, o potencial em R$ (× RPA do papel)'}</p></div>
+   ${REC?'<div class="hleg"><span>menor potencial</span><span class="bar" style="background:linear-gradient(90deg,oklch(0.58 0.21 22 / .85),oklch(0.58 0.21 22 / .12),oklch(0.72 0.17 152 / .12),oklch(0.72 0.17 152 / .67))"></span><span>maior potencial</span></div>':'<div class="hleg"><span>poucos</span><span class="bar" style="background:linear-gradient(90deg,oklch(0.72 0.17 152 / .67),oklch(0.72 0.17 152 / .12),oklch(0.58 0.21 22 / .12),oklch(0.58 0.21 22 / .85))"></span><span>muitos</span></div>'}</div>
+   <div class="tw"><table class="hm"><thead><tr><th>Papel</th>${FX.map(f=>`<th>${f}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+   ${PQ.map(o=>`<tr><td><span class="gq">${papIc(o.q)}<b>${esc(o.q.replace(' GB',''))}</b></span><p class="sub">RPA ${brl(rpaP(o.q))}</p></td>${FX.map((f,j)=>celPQ(o,j)).join('')}${celPQ(o,null,'tc')}</tr>`).join('')}
+   <tr class="tot"><td><p class="nm">Total</p></td>${tPQ.map(x=>`<td><b>${REC?brlK(x.v):fx(x.n)}</b><small>${REC?fx(x.n)+' rev.':brlK(x.v)}</small></td>`).join('')}<td class="tc"><b>${REC?brlK(sum(tPQ.map(x=>x.v))):fx(sum(tPQ.map(x=>x.n)))}</b><small>${REC?fx(sum(tPQ.map(x=>x.n)))+' rev.':brlK(sum(tPQ.map(x=>x.v)))}</small></td></tr>
+   </tbody></table></div></div>`:'';
  const top=rows.flatMap(r=>FX.map((f,j)=>({c:r.c,f,n:r.p[j],g:r.g[FXG[j]]}))).filter(o=>o.n>0&&(REC||o.g.tx<o.g.tr-.005)).sort((a,b)=>b.n-a.n).slice(0,8);
  const th=q=>`<th class="hs${S.ordCol===q?' on':''}" data-ordcol="${q}" title="Ordenar: clique de novo para inverter">${q==='TOTAL'?'Total':q} <span class="ar">${S.ordCol===q?(S.ordDir<0?'▼':'▲'):'↕'}</span></th>`;
  $('view').innerHTML=`<section class="sec">
@@ -1123,6 +1136,7 @@ function vOportInat(ps){
    ${rows.map(r=>`<tr><td><p class="nm">${esc(r.c.n)} <span class="mf" style="font-weight:500">${esc(r.c.uf)}</span></p><p class="sub">${esc(r.c.er)}${r.c.pdvs.length>1?' · todos os PDVs da praça':''}</p></td>${modo==='pool'?r.p.map((n,j)=>celPool(n,maxP,r.g[FXG[j]])).join('')+celPool(r.pool,maxT,r.t,'tc'):r.g.map(x=>celGrp(x)).join('')+celGrp(r.t,'tc')}</tr>`).join('')}
    <tr class="tot"><td><p class="nm">Total · ${rows.length} cidades</p></td>${modo==='pool'?totP.map(n=>`<td><b>${vv(n)}</b></td>`).join('')+`<td class="tc"><b>${vv(sum(totP))}</b></td>`:gT.map(g=>`<td><b>${pct(g.b?g.real/g.b:0,0)}</b><small>${fx(g.pool)} sem pedido</small></td>`).join('')+`<td class="tc"><b>${pct(sum(gT.map(g=>g.real))/(sum(gT.map(g=>g.b))||1),0)}</b></td>`}</tr>
    </tbody></table></div>`:'<p class="empty pad">Nenhuma cidade para este filtro.</p>'}</div>
+  ${cardPapel}
   <details class="nota"><summary>Como ler</summary>Faixa = ciclos sem comprar no início do ciclo ${esc(V.ciclo)} (A1 comprou no ciclo anterior; A2–A3 de 2 a 3 ciclos; I4–I6 inativas). Quem ainda não comprou está na faixa exata; quem já comprou só pode ser separado por grupo, porque a base é uma foto de agora. Quem fez o 1º pedido neste ciclo fica fora.</details>
  </section>`;
 }
