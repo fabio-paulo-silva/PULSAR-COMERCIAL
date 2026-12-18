@@ -803,6 +803,19 @@ dialog .hd h3{font-size:18px}
 .nota{font-size:12.5px;color:var(--muted-fg);line-height:1.5}
 .stt{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800}
 .stt.ok{background:oklch(0.72 0.17 152 / .15);color:var(--success-ink)} .stt.lv{background:oklch(0.8 0.15 80 / .2);color:var(--warning-ink)} .stt.at{background:oklch(0.58 0.21 22 / .12);color:var(--destructive)}
+.tcmp{width:100%;border-collapse:collapse}
+.tcmp th,.tcmp td{padding:10px 6px;font-size:12.5px;border-bottom:1px solid var(--border);text-align:center;white-space:nowrap}
+.tcmp thead th{background:var(--muted);font-size:10px;white-space:normal;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;color:var(--muted-fg)}
+.tcmp th.l,.tcmp td.l{text-align:left}
+.tcmp td.l .sub{font-size:12px;color:var(--muted-fg);margin-top:2px}
+.tcmp td.v{font-variant-numeric:tabular-nums;font-weight:600}
+.tcmp td.v small{display:block;font-size:11px;font-weight:500;color:var(--muted-fg);margin-top:2px}
+.tcmp td.dl{font-variant-numeric:tabular-nums;font-weight:700;min-width:64px}
+.tcmp td.dl.up{background:oklch(0.72 0.17 152 / .22);color:var(--success-ink)}
+.tcmp td.dl.dn{background:oklch(0.58 0.21 22 / .16);color:var(--destructive)}
+.tcmp td.dl.na{color:var(--muted-fg);font-weight:500}
+.tcmp tr.tot td{font-weight:800;background:var(--muted)}
+.tcmp tr.tot td.dl.up{background:oklch(0.72 0.17 152 / .3)} .tcmp tr.tot td.dl.dn{background:oklch(0.58 0.21 22 / .22)}
 </style>
 </head>
 <body>
@@ -1210,13 +1223,36 @@ function fillDias(ps){
  $('perTxt').textContent=`Objetivos de ${DW[dataDia(hR).getDay()]} ${ddm(dataDia(hR))} · resultado até ${ddm(dataDia(hR-1))}${sel?' · o plano de ativação abaixo continua sendo o de hoje':''}`;
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-dsel]');if(!b)return;e.preventDefault();S.dsel=+b.dataset.dsel||0;render()});
+// Papel: ciclo atual × mesmo ciclo do ano anterior, nos mesmos dias do ciclo (pedidos de CPF; papel = papel do pedido)
+function vCmp(ps){
+ const C=V.cmpPapel;if(!C){$('view').innerHTML='<section class="sec"><p class="empty pad">Sem dados do ano anterior.</p></section>';return}
+ const ids=new Set(ps.map(x=>x.id)),z=()=>[0,0,0,0],ad=(t,x)=>{if(x)for(let i=0;i<4;i++)t[i]+=x[i]};
+ const P={},T={a:z(),b:z()};
+ const todos=ps.length===V.pdvs.length;   // rede toda: entra também quem não tem mais ER (saiu da base)
+ Object.entries(C.pdv).forEach(([id,o])=>{if(!ids.has(id)&&!todos)return;Object.entries(o).forEach(([q,x])=>{const r=P[q]=P[q]||{a:z(),b:z()};ad(r.a,x.a);ad(r.b,x.b);ad(T.a,x.a);ad(T.b,x.b)})});
+ const m=x=>({rec:x[0],rpa:x[3]?x[0]/x[3]:0,pm:x[1]?x[0]/x[1]:0,ipp:x[1]?x[2]/x[1]:0,ppr:x[3]?x[1]/x[3]:0,rev:x[3],ped:x[1]});
+ const DESC={'Diamante GB':'Acima de R$ 130 mil acumulados','Esmeralda GB':'R$ 80 mil a R$ 130 mil','Rubi':'R$ 50 mil a R$ 80 mil','Platina':'R$ 30 mil a R$ 50 mil','Ouro':'R$ 15 mil a R$ 30 mil','Prata':'R$ 6 mil a R$ 15 mil','Bronze':'até R$ 6 mil · inclui "Revendedor"','Cobre':'papel novo em 2026'};
+ const dl=(a,b)=>{if(!b)return'<td class="dl na">—</td>';const d=a/b-1;return `<td class="dl ${d>=0?'up':'dn'}">${d>=0?'+':''}${pct(d,1)} ${d>=0?'↑':'↓'}</td>`};
+ const KS=[['rec','Receita',v=>brl(v,0)],['rpa','RPA',v=>brl(v,0)],['pm','Pedido médio',v=>brl(v,0)],['ipp','Itens/pedido',v=>fx(v,1)],['ppr','Pedidos por revend.',v=>fx(v,2)],['rev','Revend. com pedido',v=>fx(v)]];
+ const lin=(nome,sub,r,cls)=>{const a=m(r.a),b=m(r.b),tem=r.b[1]>0;
+  return `<tr class="${cls||''}"><td class="l">${nome}${sub?`<p class="sub">${sub}</p>`:''}</td>${KS.map(([k,,f])=>`<td class="v">${f(a[k])}<small>${tem?`${C.anterior.slice(-2)}: ${f(b[k])}`:'sem 2025'}</small></td>${dl(a[k],tem?b[k]:0)}`).join('')}</tr>`};
+ const qs=V.papeis.filter(q=>P[q]&&(P[q].a[1]||P[q].b[1]));
+ $('view').innerHTML=`<section class="sec">
+  <div class="card"><div class="card-hd"><div><h2>Papel · ciclo ${esc(C.ciclo)} × ${esc(C.anterior)}</h2><p>Dias 1 a ${C.dias} de cada ciclo · pedidos de CPF com NF, sem cancelados · papel do revendedor no pedido · PDVs do filtro</p></div><span class="icchip t-accent">${ic('git-compare')}</span></div>
+  <div class="tw"><table class="tcmp"><thead><tr><th class="l">Segmentação</th>${KS.map(([,t])=>`<th>${t}</th><th>vs ${esc(C.anterior.slice(-4))}</th>`).join('')}</tr></thead><tbody>
+  ${qs.map(q=>lin(`<span class="gq">${papIc(q)}<b>${esc(q.replace(' GB',''))}</b></span>`,DESC[q]||'',P[q])).join('')}
+  ${lin('Total','',T,'tot')}
+  </tbody></table></div></div>
+  <details class="nota"><summary>Como ler</summary>Mesmo período nos dois anos: do 1º dia do ciclo até o dia ${C.dias}. RPA = receita ÷ revendedores com pedido. Pedido médio = receita ÷ pedidos. Itens/pedido = itens ÷ pedidos. Pedidos por revendedor = pedidos ÷ revendedores com pedido. O papel é o do revendedor no momento do pedido; quem mudou de papel conta no papel de cada ano. Cobre não existia em ${esc(C.anterior.slice(-4))}. Pedidos de CNPJ ficam fora (o arquivo de ${esc(C.anterior.slice(-4))} não tem).</details>
+ </section>`;
+}
 function render(){
  fillFiltros();lembrar();
  {const q=new URLSearchParams({canal:'vd'});if(S.pdv)q.set('loja',S.pdv);else{if(S.reg)q.set('reg',S.reg);if(S.praca)q.set('praca',S.praca);if(S.gvo)q.set('gvo',S.gvo)}$('lnkDia').href='beauty.html?'+q}
  const ps=pdvsF();
  kpis(ps);fillDias(ps);
- $('tabs').innerHTML=[['hoje','Hoje','zap'],['oport','Oportunidades','grid-3x3']].map(([id,l,i])=>`<button class="tab ${S.tab===id?'on':''}" data-tab="${id}">${ic(i)}<span>${l}</span></button>`).join('');
- (S.tab==='oport'?vOport:vHoje)(ps);
+ $('tabs').innerHTML=[['hoje','Hoje','zap'],['oport','Oportunidades','grid-3x3'],['cmp','Papel 26 × 25','git-compare']].map(([id,l,i])=>`<button class="tab ${S.tab===id?'on':''}" data-tab="${id}">${ic(i)}<span>${l}</span></button>`).join('');
+ (S.tab==='oport'?vOport:S.tab==='cmp'?vCmp:vHoje)(ps);
  icons();
  if(window.PulsarUso)try{PulsarUso.registrar({pagina:'vd',aba:'Plano VD · '+(S.tab==='oport'?'Oportunidades'+(S.vis==='inat'?' · inatividade':''):'Hoje'),regional:S.reg,praca:S.praca,gvo:S.gvo,loja_id:S.pdv})}catch(e){}
 }
