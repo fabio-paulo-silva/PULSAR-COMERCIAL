@@ -1105,6 +1105,19 @@ function vOportInat(ps){
  PQ.sort((a,b)=>sum(PV(b))-sum(PV(a)));
  const celPQ=(o,j,tc)=>{const n=j==null?sum(o.n):o.n[j],v=j==null?sum(o.v):o.v[j],m=REC?v:n;
   return `<td class="${tc||''} ${n?'':'z'}" style="${n?corVol(m,tc?PRT:PRK,REC):'background:var(--muted)'}" title="${fx(n)} sem pedido × RPA ${brl(rpaP(o.q))} = ${brl(v)} de potencial">${n?`${REC?brlK(v):fx(n)}<small>${REC?fx(n)+' rev.':brlK(v)}</small>`:'—'}</td>`};
+ // Atividade por papel: % que já comprou em cada grupo de faixa, contra o mesmo grupo com todos os papéis (cidades do filtro)
+ const AP=V.papeis.map(q=>{const g=[0,1,2].map(k=>{let b=0,r=0;cid.forEach(c=>{const x=((c.i.gp||{})[q]||[])[k];if(x){b+=x[0];r+=x[1]}});return{b,real:r}});return{q,g,b:sum(g.map(x=>x.b)),real:sum(g.map(x=>x.real))}}).filter(o=>o.b>0);
+ const AG=[0,1,2].map(k=>{const b=sum(AP.map(o=>o.g[k].b)),r=sum(AP.map(o=>o.g[k].real));return{b,real:r,tx:b?r/b:0}}),ATb=sum(AG.map(x=>x.b)),ATr=sum(AG.map(x=>x.real)),ATx=ATb?ATr/ATb:0;
+ const dA=AP.flatMap(o=>o.g.map((x,k)=>x.b?x.real/x.b-AG[k].tx:0)).concat(AP.map(o=>o.real/o.b-ATx)),aN=Math.min(0,...dA)||-1,aP=Math.max(0,...dA)||1;
+ const cgA=v=>{const a=Math.sqrt(v<0?v/aN:v/aP);return v<0?`background:oklch(0.58 0.21 22 / ${(.08+.8*a).toFixed(2)});color:${a>.6?'#fff':'inherit'}`:`background:oklch(0.72 0.17 152 / ${(.08+.55*a).toFixed(2)})`};
+ const celA=(x,ref,tc)=>!x.b?'<td class="z">—</td>':`<td class="${tc||''}" style="${cgA(x.real/x.b-ref)}" title="${fx(x.real)} de ${fx(x.b)} já compraram · todos os papéis ${pct(ref)} · ${fx(x.b-x.real)} sem pedido">${pct(x.real/x.b,0)}<small>${fx(x.real)} de ${fx(x.b)}</small></td>`;
+ AP.sort((a,b)=>(a.real/a.b-ATx)-(b.real/b.b-ATx));
+ const cardAtvPapel=AP.length?`<div class="card"><div class="card-hd"><div><h2>Atividade · papel × faixa</h2><p>% do papel que já comprou no ciclo em cada grupo · cor contra o mesmo grupo com todos os papéis</p></div>
+   <div class="hleg"><span>abaixo do grupo</span><span class="bar"></span><span>acima</span></div></div>
+   <div class="tw"><table class="hm"><thead><tr><th>Papel</th>${GRN.map(g=>`<th>${g}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+   ${AP.map(o=>`<tr><td><span class="gq">${papIc(o.q)}<b>${esc(o.q.replace(' GB',''))}</b></span><p class="sub">${fx(o.b-o.real)} sem pedido</p></td>${o.g.map((x,k)=>celA(x,AG[k].tx)).join('')}${celA(o,ATx,'tc')}</tr>`).join('')}
+   <tr class="tot"><td><p class="nm">Todos os papéis</p></td>${AG.map(x=>`<td><b>${pct(x.tx,0)}</b><small>${fx(x.real)} de ${fx(x.b)}</small></td>`).join('')}<td class="tc"><b>${pct(ATx,0)}</b><small>${fx(ATr)} de ${fx(ATb)}</small></td></tr>
+   </tbody></table></div></div>`:'';
  const tPQ=FX.map((f,j)=>({n:sum(PQ.map(o=>o.n[j])),v:sum(PQ.map(o=>o.v[j]))}));
  const cardPapel=PQ.length?`<div class="card"><div class="card-hd"><div><h2>${REC?'Receita em potencial · papel × faixa':'Sem pedido · papel × faixa'}</h2><p>${REC?'Revendedores sem pedido × RPA do papel · embaixo, quantos revendedores':'Revendedores que ainda não compraram no ciclo · embaixo, o potencial em R$ (× RPA do papel)'}</p></div>
    ${REC?'<div class="hleg"><span>menor potencial</span><span class="bar" style="background:linear-gradient(90deg,oklch(0.58 0.21 22 / .85),oklch(0.58 0.21 22 / .12),oklch(0.72 0.17 152 / .12),oklch(0.72 0.17 152 / .67))"></span><span>maior potencial</span></div>':'<div class="hleg"><span>poucos</span><span class="bar" style="background:linear-gradient(90deg,oklch(0.72 0.17 152 / .67),oklch(0.72 0.17 152 / .12),oklch(0.58 0.21 22 / .12),oklch(0.58 0.21 22 / .85))"></span><span>muitos</span></div>'}</div>
@@ -1136,7 +1149,7 @@ function vOportInat(ps){
    ${rows.map(r=>`<tr><td><p class="nm">${esc(r.c.n)} <span class="mf" style="font-weight:500">${esc(r.c.uf)}</span></p><p class="sub">${esc(r.c.er)}${r.c.pdvs.length>1?' · todos os PDVs da praça':''}</p></td>${modo==='pool'?r.p.map((n,j)=>celPool(n,maxP,r.g[FXG[j]])).join('')+celPool(r.pool,maxT,r.t,'tc'):r.g.map(x=>celGrp(x)).join('')+celGrp(r.t,'tc')}</tr>`).join('')}
    <tr class="tot"><td><p class="nm">Total · ${rows.length} cidades</p></td>${modo==='pool'?totP.map(n=>`<td><b>${vv(n)}</b></td>`).join('')+`<td class="tc"><b>${vv(sum(totP))}</b></td>`:gT.map(g=>`<td><b>${pct(g.b?g.real/g.b:0,0)}</b><small>${fx(g.pool)} sem pedido</small></td>`).join('')+`<td class="tc"><b>${pct(sum(gT.map(g=>g.real))/(sum(gT.map(g=>g.b))||1),0)}</b></td>`}</tr>
    </tbody></table></div>`:'<p class="empty pad">Nenhuma cidade para este filtro.</p>'}</div>
-  ${cardPapel}
+  ${modo==='grp'?cardAtvPapel:cardPapel}
   <details class="nota"><summary>Como ler</summary>Faixa = ciclos sem comprar no início do ciclo ${esc(V.ciclo)} (A1 comprou no ciclo anterior; A2–A3 de 2 a 3 ciclos; I4–I6 inativas). Quem ainda não comprou está na faixa exata; quem já comprou só pode ser separado por grupo, porque a base é uma foto de agora. Quem fez o 1º pedido neste ciclo fica fora.</details>
  </section>`;
 }
