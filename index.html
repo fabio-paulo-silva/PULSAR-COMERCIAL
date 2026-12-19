@@ -1705,7 +1705,7 @@ function hojeDiario(ls){
  const k=`${ANO}-${String(MES+1).padStart(2,'0')}`;carregarDia();if(!DIAJ||DIAJ.mes!==k||ehPassado()||ehFuturo())return null;
  const dia=`${k}-${String(TODAY).padStart(2,'0')}`,ids=new Set(ls.map(l=>l.id)),f=fatorMeta(),g={};
  // lojas que só existem no diário (ex.: sem meta no mês) entram se passam no filtro, como lá
- if(!S.loja)DIAJ.varejo.lojas.forEach(l=>{if(!(S.reg&&l.regional!==S.reg||S.praca&&String(l.praca).replace(/-\d$/,'')!==S.praca||S.gvo&&l.gvo!==S.gvo))ids.add(l.id)});
+ if(!S.loja)DIAJ.varejo.lojas.forEach(l=>{if(!(S.reg&&l.regional!==S.reg||S.praca&&String(l.praca)!==S.praca&&String(l.praca).replace(/-\d$/,'')!==S.praca||S.gvo&&l.gvo!==S.gvo))ids.add(l.id)});
  DIAJ.varejo.lojas.forEach(l=>{if(ids.has(l.id))(g[l.id]=g[l.id]||[]).push(l)});
  let hoje=0,metaDia=0,gap=0;
  for(const rs of Object.values(g)){rs.sort((a,b)=>a.dia<b.dia?-1:1);let mAc=0,rAc=0,resto=sum(rs.map(x=>x.meta*f));
