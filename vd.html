@@ -1272,7 +1272,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data
 
 fetch('data/vd.json?v='+Date.now()).then(r=>r.json()).then(d=>{
  V=d;
- if(!['hoje','oport'].includes(S.tab))S.tab='hoje';
+ if(!['hoje','oport','cmp'].includes(S.tab))S.tab='hoje';
+ // filtro salvo no navegador que não existe mais (ex.: praça OCE, hoje OCE-1/OCE-2): volta para "todos"
+ [['reg','regional'],['praca','praca'],['gcv','gcv'],['gvo','gvo'],['pdv','id']].forEach(([k,c])=>{if(S[k]&&!V.pdvs.some(x=>x[c]===S[k]))S[k]=''});
  const nb=V.pdvs.reduce((t,x)=>t+sum(Object.values(x.base)),0);
  $('hData').textContent=`Ciclo ${V.ciclo} · dia ${V.H} de ${V.nDias} · ativos até ${ddm(dataDia(V.D))}`;
  $('hBase').textContent=`${fx(nb)} revendedores na base · ${V.pdvs.length} PDVs`;
