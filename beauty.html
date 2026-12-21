@@ -358,6 +358,14 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
   .tb tfoot td.c-nome{display:none}
   .seg{width:100%} .seg button{flex:1;padding:7px 8px}
 }
+.rwrap{display:flex;flex-direction:column;gap:12px} .rbar{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.rcard{overflow:hidden} .rhd{padding:12px 16px;border-left:5px solid var(--primary)} .rhd h2{font-size:19px;font-weight:900;margin:0} .rhd p{margin:2px 0 0;font-size:12px;color:var(--muted-fg)}
+.treg{width:100%;border-collapse:collapse} .treg th,.treg td{padding:8px 7px;font-size:13px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
+.treg th{background:var(--muted);padding:7px;font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted-fg);white-space:normal;line-height:1.2}
+.treg th.l,.treg td.l{text-align:left} .treg td:nth-child(3){font-weight:800}
+.treg tr.rtot td{background:color-mix(in oklab,var(--primary) 10%,transparent);font-weight:900;font-size:13.5px;padding-left:5px;padding-right:5px;border-top:2px solid color-mix(in oklab,var(--primary) 50%,transparent);border-bottom:0}
+.treg td.sm{font-weight:800} .treg td.sm.ok{background:color-mix(in oklab,var(--primary) 16%,transparent);color:var(--success-ink)} .treg td.sm.wn{background:color-mix(in oklab,var(--warning) 20%,transparent);color:var(--warning-ink)} .treg td.sm.bd{background:color-mix(in oklab,var(--destructive) 14%,transparent);color:var(--destructive)}
+.treg .rok{color:var(--success-ink)} .treg .rbad{color:var(--destructive)} .rtop{border:2px solid color-mix(in oklab,var(--primary) 45%,transparent)}
 </style>
 </head>
 <body>
@@ -433,7 +441,7 @@ const ic=n=>`<i data-lucide="${n}"></i>`;
 const sum=a=>a.reduce((s,x)=>s+x,0);
 const tom=r=>r==null?'':r>=1?'ok':r>=.9?'warn':'bad';
 const SEMANA=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
-const CANAIS=[['total','Total canais','layers'],['varejo','Varejo','store'],['cons','Consultores','users'],['vd','VD','truck'],['vddet','Detalhe VD','list'],['hub','HUBs','warehouse']];
+const CANAIS=[['total','Total canais','layers'],['regional','Regional','building-2'],['varejo','Varejo','store'],['cons','Consultores','users'],['vd','VD','truck'],['vddet','Detalhe VD','list'],['hub','HUBs','warehouse']];
 const VISOES=[['regional','Regional'],['praca','Praça'],['gcv','Gerente de canal'],['gvo','GVO']];
 // Meta Desafio: todas as metas × 1,05 (mesmo fator e mesma escolha lembrada do painel do mês; ?meta=desafio abre direto)
 // Nível da meta: 0 = oficial, 1 = Desafio (+5%), 2 = Pódio IAF (+6,3%). ?meta=desafio ou ?meta=podio abre direto.
@@ -454,7 +462,7 @@ function aplicarDesafio(){const f=fatorMeta();for(const c of ['varejo','vd','hub
  document.querySelectorAll('[data-gap]').forEach(b=>b.classList.toggle('on',(b.dataset.gap==='1')===S.gap));$('gapBox').hidden=S.visao==='mes';$('hDesafio').hidden=!NIVEL_META;$('hDesafioTxt').textContent=NIVEIS_META[NIVEL_META].t;$('fMeta').value=String(NIVEL_META)}
 let B=null;const S={quadC:'',gap:true,sel:new Set(),multi:false,mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',cons:'',rk:'gvo',ord:{}};
 // ?canal=vd (botão do Plano VD) abre direto na aba do canal
-{const qc=new URLSearchParams(location.search).get('canal');if(['total','varejo','vd','vddet','cons','hub'].includes(qc))S.canal=qc}
+{const qc=new URLSearchParams(location.search).get('canal');if(['total','regional','varejo','vd','vddet','cons','hub'].includes(qc))S.canal=qc}
 
 // Indicadores: atingimento (<85% x vermelho, 85–99% amarelo, 100%+ verde) e comparação com a média do cluster
 const SINAL={ok:'<span class="sx ok" title="%T">'+ic('check')+'</span>',warn:'<span class="sx warn" title="%T">'+ic('minus')+'</span>',bad:'<span class="sx bad" title="%T">'+ic('x')+'</span>'};
@@ -470,7 +478,7 @@ function fracao(curva,hm){if(!curva||!hm)return 0;const[h,m]=hm.split(':').map(N
 const ultimoDia=c=>Object.keys(B[c].ate||{}).sort().pop()||'';
 const curvaDe=l=>l.canal==='vd'||l.canal==='hub'?((B.vd.curvas||{})[l.dia]||B.vd.curva):((B.varejo.curvas[l.dia]||{})[l.shopping?'shopping':'demais'])||[];
 function fracLoja(c,l){const ate=B[c].ate[l.dia];if(!ate)return 0;if(l.dia<ultimoDia(c))return 1;return fracao(curvaDe({...l,canal:c}),ate)}
-const canaisAtivos=()=>S.canal==='total'||S.canal==='ranking'?['varejo','vd']:S.canal==='vddet'?['vd']:S.canal==='cons'?['varejo']:[S.canal];
+const canaisAtivos=()=>S.canal==='total'||S.canal==='ranking'||S.canal==='regional'?['varejo','vd']:S.canal==='vddet'?['vd']:S.canal==='cons'?['varejo']:[S.canal];
 const passa=l=>!(S.reg&&l.regional!==S.reg||S.praca&&l.praca!==S.praca||S.gcv&&l.gcv!==S.gcv||S.gvo&&l.gvo!==S.gvo||S.loja&&l.id!==S.loja);
 // dia (string) entra na visão: o próprio dia, ou do 1º do mês até ele
 const naVisao=d=>S.sel.has(d);
@@ -1033,7 +1041,49 @@ function tabelaRanking(ls){
 }
 
 // Acesso registrado na mesma planilha do PULSAR (aba acessos): página "beauty" e a tela aberta
-const ABAS_BW={total:'Total canais',varejo:'Varejo',vd:'VD',vddet:'Detalhe VD',hub:'HUBs',ranking:'Ranking',cons:'Consultores'};
+/* ================= Regional: Varejo, VD e total por praça (mesma visão do Painel do mês), no dia ou no mês =================
+   Dia: meta do dia, realizado até agora, esperado até agora pela curva de venda · Ritmo = realizado ÷ esperado · GAP = realizado − esperado.
+   Mês: meta do mês, realizado até agora · Deveria estar = esperado ÷ meta do mês · Tend. fech. = realizado ÷ esperado ·
+   GAP dia = GAP distribuído pela meta que falta (peso da meta de hoje) · Mín. fixo/dia = falta ÷ dias com meta a partir de hoje. HUBs fora. */
+let RCANAL='';
+function tabelaRegional(ls){
+ const mes=S.visao==='mes',um=umDia();
+ const novo=()=>({meta:0,real:0,esp:0,mh:0,eh:0,rest:0,ls:[]});
+ const futD={};if(mes)['varejo','vd'].forEach(c=>B[c].lojas.forEach(l=>{if(l.dia>S.dia&&l.dia.slice(0,7)===S.dia.slice(0,7)&&l.meta>0&&passa(l))futD[l.dia]=1}));
+ const add=(o,l)=>{o.meta+=l.meta||0;o.real+=l.real||0;o.esp+=l.esp||0;o.ls.push(l);
+  if(mes){o.mh+=l.mHoje||0;o.eh+=l.eHoje||0;o.rest+=(l.mHoje||0)-(l.eHoje||0)+(l.mFut||0)}};
+ const junta=xs=>{const o=novo();xs.forEach(x=>{['meta','real','esp','mh','eh','rest'].forEach(k=>o[k]+=x[k]);o.ls.push(...x.ls)});return o};
+ const L=ls.filter(l=>l.canal==='varejo'||l.canal==='vd').filter(l=>!RCANAL||l.canal===RCANAL);
+ const qdb=l=>/^qdb/i.test(l.nome||''),nomeP=pr=>{const s=String(pr||'—');return s==='SÃO LUÍS'?'São Luís':s.toLowerCase().replace(/(^|[\s-])\S/g,m=>m.toUpperCase())};
+ const G={},Q=novo(),RG={};
+ L.forEach(l=>{const rg=RG[l.regional]=RG[l.regional]||{varejo:novo(),vd:novo()};add(rg[l.canal],l);
+  if(l.canal==='varejo'&&qdb(l)){add(Q,l);return}const g=G[l.praca||'—']=G[l.praca||'—']||{varejo:novo(),vd:novo()};add(g[l.canal],l)});
+ const nFut=Object.keys(futD).length+(mes?1:0);
+ const ind=o=>{const falta=o.meta-o.real,gap=o.real-o.esp,cr=crescimento(o.ls),aa=sum(o.ls.map(l=>l.aaE!=null?l.aaE:(l.aa||0)));
+  return{...o,p:o.meta?o.real/o.meta:0,falta,cr,aa,dev:o.meta?o.esp/o.meta:0,tend:o.esp>0?o.real/o.esp:null,gap,gd:mes&&o.rest>0?gap*(o.mh-o.eh)/o.rest:0,min:mes&&nFut?Math.max(0,falta)/nFut:0}};
+ const sem=v=>v==null?'':v>=1?'ok':v>=.95?'wn':'bd',sg=v=>(v<0?'−':'')+brl(Math.abs(v)),pc=(v,d=1)=>(v<0?'−':'')+pct(Math.abs(v),d);
+ const vazio=o=>!o.meta&&!o.real;
+ const lin=(nome,o,tot)=>{if(vazio(o))return '';const x=ind(o),s=sem(x.tend);
+  return `<tr class="${tot?'rtot':''}"><td class="l">${tot?`<b>${esc(nome)}</b>`:esc(nome)}</td><td>${brl(x.meta)}</td><td><b>${brl(x.real)}</b></td><td class="sm ${s}">${pct(x.p,1)}</td><td>${brl(Math.max(0,x.falta))}</td>
+  <td>${x.aa?brl(x.aa):'—'}</td><td class="${x.cr==null?'':x.cr<0?'rbad':'rok'}">${x.cr==null?'—':(x.cr>0?'+':'')+pc(x.cr,0)}</td>
+  ${mes?`<td>${brl(x.mh)}</td><td>${pct(x.dev,1)}</td>`:`<td>${brl(x.esp)}</td>`}<td class="sm ${s}"><b>${x.tend==null?'—':pct(x.tend,1)}</b></td>
+  <td class="${x.gap>=0?'rok':'rbad'}"><b>${sg(x.gap)}</b></td>${mes?`<td class="${x.gd>=0?'rok':'rbad'}">${sg(x.gd)}</td><td>${nFut?brl(x.min):'—'}</td>`:''}</tr>`};
+ const head=t1=>`<thead><tr><th class="l">${t1}</th><th>Meta${mes?'':' do dia'}</th><th>Realizado</th><th>%</th><th>Falta</th><th>Fat. ${+S.dia.slice(0,4)-1}</th><th>Cresc.</th>${mes?'<th>Meta dia</th><th>Deveria estar</th><th>Tend. fech.</th>':'<th>Esperado até agora</th><th>Ritmo</th>'}<th>GAP${mes?' / superávit':' vs ritmo'}</th>${mes?'<th>GAP dia</th><th>Mín. fixo/dia</th>':''}</tr></thead>`;
+ const tab=(t1,rows)=>`<div class="tw"><table class="treg">${head(t1)}<tbody>${rows}</tbody></table></div>`;
+ const card=(tit,sub,body,top)=>`<div class="card rcard${top?' rtop':''}"><div class="rhd"><h2>${esc(tit)}</h2>${sub?`<p>${sub}</p>`:''}</div>${body}</div>`;
+ const R_=r=>String(r||'—').replace('REGIONAL','Regional'),regs=Object.keys(RG).sort();
+ const topo=S.reg?lin(R_(S.reg)+' · Varejo',junta(regs.map(r=>RG[r].varejo)))+lin(R_(S.reg)+' · VD',junta(regs.map(r=>RG[r].vd)))+(RCANAL?'':lin(R_(S.reg),junta(regs.flatMap(r=>[RG[r].varejo,RG[r].vd])),true))
+  :regs.map(r=>lin(R_(r),junta([RG[r].varejo,RG[r].vd]))).join('')+lin('Rede',junta(regs.flatMap(r=>[RG[r].varejo,RG[r].vd])),true);
+ const blocos=Object.keys(G).sort((a,b)=>a.localeCompare(b,'pt-BR')).map(pr=>{const g=G[pr],n=nomeP(pr),tt=junta([g.varejo,g.vd]);if(vazio(tt))return '';
+  return card(n,'',tab('Canal',lin('Varejo '+n,g.varejo)+lin('VD '+n,g.vd)+(RCANAL?'':lin('TT canais',tt,true))))}).join('');
+ const dl=d=>d.slice(8,10)+'/'+d.slice(5,7),per=mes?`mês até ${dl(S.dia)}`:um?`dia ${dl(S.dia)}`:`${S.sel.size} dias até ${dl(S.dia)}`;
+ return `<div class="rwrap"><div class="rbar"><div><h2 style="font-size:18px">Acompanhamento Regional · ${mes?'Mês':'Dia'}</h2><p class="mf">Varejo e VD por praça · ${per} · use Dia/Mês e os filtros do topo (regional, praça, gerentes, loja)</p></div>
+  <div class="seg">${[['','Todos'],['varejo','Varejo'],['vd','VD']].map(([k,n])=>`<button type="button" class="${RCANAL===k?'on':''}" data-rcanal="${k}">${n}</button>`).join('')}</div></div>
+  ${card(S.reg?R_(S.reg):'Rede · por regional','',tab('Regional',topo),true)}${blocos}${Q.meta||Q.real?card('QDB','Lojas QDB (fora do Varejo da praça)',tab('Canal',lin('Varejo QDB',Q))):''}
+  <p class="mf">${mes?'Deveria estar = esperado até agora ÷ meta do mês (dias anteriores + parte de hoje pela curva de venda) · Tend. fech. = realizado ÷ esperado (verde 100%+, amarelo 95–99%, vermelho abaixo) · GAP = realizado − esperado · GAP dia = GAP distribuído pela meta que falta, pelo peso de hoje · Mín. fixo/dia = falta ÷ dias com meta a partir de hoje':'Esperado até agora = meta do dia × parte do dia já vendida pela curva de venda · Ritmo = realizado ÷ esperado (verde 100%+, amarelo 95–99%, vermelho abaixo) · GAP = realizado − esperado'} · Cresc. = mesmas lojas vs mesmo dia de ${+S.dia.slice(0,4)-1} · HUBs fora · a página busca os dados novos sozinha (gerados a cada 30 minutos).</p></div>`;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rcanal]');if(b){RCANAL=b.dataset.rcanal;render()}});
+const ABAS_BW={total:'Total canais',regional:'Regional',varejo:'Varejo',vd:'VD',vddet:'Detalhe VD',hub:'HUBs',ranking:'Ranking',cons:'Consultores'};
 function registrarAcesso(){
  if(!window.PulsarUso||!B)return;
  const ult=[ultimoDia('varejo'),ultimoDia('vd')].sort().pop();
@@ -1053,10 +1103,10 @@ function render(){
  const ls=linhas(),a=agg(S.canal==='hub'?ls.filter(l=>l.meta>0):ls);
  $('aviso').innerHTML=!ls.length?'<div class="aviso">Sem meta para este filtro.</div>':'';
  kpis(a,ls);
- $('tabelas').innerHTML=S.canal==='cons'?tabelaCons()+(S.visao==='mes'?'<div id="ptemp"></div>':''):S.canal==='vddet'?detalheVD(ls):S.canal==='ranking'?tabelaRanking(ls):S.canal==='hub'?tabelaHub(ls):(S.canal!=='vd'?tabelaVarejo(ls):'')+(S.canal!=='varejo'?tabelaVD(ls):'');
+ $('tabelas').innerHTML=S.canal==='cons'?tabelaCons()+(S.visao==='mes'?'<div id="ptemp"></div>':''):S.canal==='vddet'?detalheVD(ls):S.canal==='ranking'?tabelaRanking(ls):S.canal==='regional'?tabelaRegional(ls):S.canal==='hub'?tabelaHub(ls):(S.canal!=='vd'?tabelaVarejo(ls):'')+(S.canal!=='varejo'?tabelaVD(ls):'');
  $('consBox').hidden=S.canal!=='cons';
  if(S.canal==='cons'&&S.visao==='mes')perfTemporalDia();   // gráfico por dia só na visão Mês
- $('cardCurva').hidden=$('cardAcum').hidden=S.canal==='ranking'||S.canal==='vddet'||S.canal==='cons';
+ $('cardCurva').hidden=$('cardAcum').hidden=S.canal==='ranking'||S.canal==='regional'||S.canal==='vddet'||S.canal==='cons';
  $('cardHoraMes').hidden=$('cardCurva').hidden||S.visao!=='mes';
  if(!$('cardHoraMes').hidden)graficoHoraMes();
  if(S.canal!=='ranking'&&S.canal!=='cons'&&S.canal!=='vddet')grafico(S.canal==='hub'?ls.filter(l=>l.meta>0):ls);
