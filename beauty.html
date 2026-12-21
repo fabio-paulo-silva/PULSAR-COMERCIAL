@@ -1053,9 +1053,9 @@ function render(){
  const ls=linhas(),a=agg(S.canal==='hub'?ls.filter(l=>l.meta>0):ls);
  $('aviso').innerHTML=!ls.length?'<div class="aviso">Sem meta para este filtro.</div>':'';
  kpis(a,ls);
- $('tabelas').innerHTML=S.canal==='cons'?tabelaCons()+'<div id="ptemp"></div>':S.canal==='vddet'?detalheVD(ls):S.canal==='ranking'?tabelaRanking(ls):S.canal==='hub'?tabelaHub(ls):(S.canal!=='vd'?tabelaVarejo(ls):'')+(S.canal!=='varejo'?tabelaVD(ls):'');
+ $('tabelas').innerHTML=S.canal==='cons'?tabelaCons()+(S.visao==='mes'?'<div id="ptemp"></div>':''):S.canal==='vddet'?detalheVD(ls):S.canal==='ranking'?tabelaRanking(ls):S.canal==='hub'?tabelaHub(ls):(S.canal!=='vd'?tabelaVarejo(ls):'')+(S.canal!=='varejo'?tabelaVD(ls):'');
  $('consBox').hidden=S.canal!=='cons';
- if(S.canal==='cons')perfTemporalDia();
+ if(S.canal==='cons'&&S.visao==='mes')perfTemporalDia();   // gráfico por dia só na visão Mês
  $('cardCurva').hidden=$('cardAcum').hidden=S.canal==='ranking'||S.canal==='vddet'||S.canal==='cons';
  $('cardHoraMes').hidden=$('cardCurva').hidden||S.visao!=='mes';
  if(!$('cardHoraMes').hidden)graficoHoraMes();
