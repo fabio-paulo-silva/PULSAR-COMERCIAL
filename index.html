@@ -752,6 +752,7 @@ dialog .hd h3{font-size:18px}
 
 <script src="config.js"></script>
 <script src="uso.js"></script>
+<script src="perf_temporal.js"></script>
 <script>
 /* ================= Configuração ================= */
 // Faixas: meta de %B1 da rede e BM alvo por loja (BM Alvo dos consultores do Plano BM ou BM do cluster), lidos em processar_dados.py.
@@ -2393,8 +2394,19 @@ function vCons(ls,cs){
   ${tabelaCons(dig,`Consultores digitais · WhatsApp (${dig.length})`,'Comparados só entre si','smartphone')}
   ${!loja.length&&!dig.length?'<p class="empty">Nenhum consultor neste filtro.</p>':''}
   ${prio.length?`<div class="plan-hd"><div><h2>Plano de cada consultor</h2></div></div><div class="acts3">${prio.map(consCard).join('')}</div>`:''}
+  <div id="ptemp"></div>
  </section>`;
  altura15();
+ perfTemporalMes();
+}
+// Performance por dia (fim da aba Consultores): nota de cada dia do mês com os números do dia (perf_temporal.js)
+function perfTemporalMes(){
+ if(!window.PerfTemporal)return;const nd=Math.max(1,Math.min(DAYS,LAST||0));
+ const dias=Array.from({length:nd},(_,k)=>({lab:dd(k+1)}));
+ const cs=cons.map(c=>{const l=lojaById(c.loja);
+  return{id:c.id,nome:c.nome,grupo:grupoCons(c),loja:l&&!c.digital?{id:l.id,nome:l.nome,praca:l.praca,gvo:l.gestor}:null,
+   v:dias.map((_,k)=>c.bol&&c.bol[k]>0?{real:c.rec[k]||0,bol:c.bol[k],it:c.it[k]||0,b1:c.b1[k]||0,bt:c.bt[k]||0,bp:c.bp[k]||0,bpe:c.bpe[k]||0}:null)}});
+ PerfTemporal.mount($('ptemp'),{dias,cons:cs,init:{praca:S.praca||'',gvo:S.gvo||'',loja:S.loja||''},metaBT:F.bt,metaBP:F.bp});
 }
 function icons(){try{window.lucide&&lucide.createIcons()}catch(e){}}
 
