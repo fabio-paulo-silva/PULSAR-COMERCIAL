@@ -65,10 +65,21 @@
     series=[{n:filtrado?'Média do filtro':'Média da rede',cor:pal[0],v:media(sel),cnt}];
     if(filtrado)series.push({n:'Média da rede',cor:dark?'#9c9c9c':'#898989',v:media(o.cons),dash:1});
    }
+   if(st.mm==null)st.mm=true;
+   const mm3=v=>v.map((p,k)=>{if(p==null)return null;const w=[v[k],v[k-1],v[k-2]].filter(z=>z!=null);return w.reduce((a,b)=>a+b,0)/w.length});
+   series.forEach(s=>{s.d=s.v;if(st.mm)s.v=mm3(s.v)});
+   if(band&&st.mm){const b0=mm3(band.map(a=>a&&a[0])),b1=mm3(band.map(a=>a&&a[1]));band=band.map((a,k)=>a&&[b0[k],b1[k]])}
    const W=760,H=300,L=40,R=78,T=14,B=30,iw=W-L-R,ih=H-T-B;
    const x=k=>L+(nd>1?k/(nd-1)*iw:iw/2),y=v=>T+ih-(v/100)*ih;
-   const seg=v=>{let d='',on=false;v.forEach((p,k)=>{if(p==null){on=false;return}d+=(on?'L':'M')+x(k).toFixed(1)+' '+y(p).toFixed(1);on=true});return d};
-   const solos=v=>v.map((p,k)=>p!=null&&(k===0||v[k-1]==null)&&(k===nd-1||v[k+1]==null)?`<circle cx="${x(k)}" cy="${y(p)}" r="3" fill="CUR"/>`:'').join('');
+   const curva=v=>{const P=v.map((p,k)=>p==null?null:[k,x(k),y(p)]).filter(Boolean),n=P.length,cheio=[],ponte=[];
+    if(n===1)return{cheio:`M${P[0][1]-.01} ${P[0][2]}L${P[0][1]+.01} ${P[0][2]}`,ponte:''};
+    const dl=[],m=[];for(let i=0;i<n-1;i++)dl.push((P[i+1][2]-P[i][2])/(P[i+1][1]-P[i][1]));
+    for(let i=0;i<n;i++)m.push(i===0?dl[0]:i===n-1?dl[n-2]:dl[i-1]*dl[i]<=0?0:(dl[i-1]+dl[i])/2);
+    for(let i=0;i<n-1;i++){if(dl[i]===0){m[i]=m[i+1]=0;continue}const a=m[i]/dl[i],b=m[i+1]/dl[i],h=a*a+b*b;if(h>9){const t=3/Math.sqrt(h);m[i]=t*a*dl[i];m[i+1]=t*b*dl[i]}}
+    for(let i=0;i<n-1;i++){const[k0,x0,y0]=P[i],[k1,x1,y1]=P[i+1],h=(x1-x0)/3;
+     (k1-k0>1?ponte:cheio).push(`M${x0.toFixed(1)} ${y0.toFixed(1)}C${(x0+h).toFixed(1)} ${(y0+m[i]*h).toFixed(1)} ${(x1-h).toFixed(1)} ${(y1-m[i+1]*h).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`)}
+    return{cheio:cheio.join(''),ponte:ponte.join('')}};
+   let temPonte=false;
    let g='';
    [[75,'Ótima'],[50,'Boa'],[25,'Abaixo'],[0,'Crítica']].forEach(([v,t],i)=>{const yy=y(v);
     g+=`<line x1="${L}" x2="${L+iw}" y1="${yy}" y2="${yy}" stroke="currentColor" stroke-opacity="${v===50?.28:.12}" ${v===50?'stroke-dasharray="4 4"':''}/>`;
@@ -76,19 +87,22 @@
     g+=`<text x="${L+iw+8}" y="${y(Math.min(100,v+12.5))+4}" font-size="11" fill="currentColor" fill-opacity=".6">${t}</text>`});
    const passo=Math.max(1,Math.ceil(nd/16));
    o.dias.forEach((d,k)=>{if(k%passo===0||k===nd-1)g+=`<text x="${x(k)}" y="${H-10}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".6">${esc(d.lab.slice(0,5))}</text>`});
-   if(band){let up='',dn='',on=false,ps=[];const fl=()=>{if(ps.length>1)g+=`<path d="M${ps.map(([k,a])=>x(k).toFixed(1)+' '+y(a[1]).toFixed(1)).join('L')}L${[...ps].reverse().map(([k,a])=>x(k).toFixed(1)+' '+y(a[0]).toFixed(1)).join('L')}Z" fill="${pal[0]}" fill-opacity=".14"/>`;ps=[]};
-    band.forEach((a,k)=>{if(a)ps.push([k,a]);else fl()});fl()}
+   if(band){const ps=band.map((a,k)=>a&&[k,a]).filter(Boolean);
+    if(ps.length>1)g+=`<path d="M${ps.map(([k,a])=>x(k).toFixed(1)+' '+y(a[1]).toFixed(1)).join('L')}L${[...ps].reverse().map(([k,a])=>x(k).toFixed(1)+' '+y(a[0]).toFixed(1)).join('L')}Z" fill="${pal[0]}" fill-opacity=".14" stroke-linejoin="round"/>`}
    if(st.hl&&!series.some(s=>s.n===st.hl))st.hl='';
-   series.forEach((s,i)=>{g+=`<g class="pt-s" data-s="${i}"><path d="${seg(s.v)}" fill="none" stroke="${s.cor}" stroke-width="${st.hl===s.n?3:2}" stroke-linejoin="round" stroke-linecap="round" ${s.dash?'stroke-dasharray="5 4"':''}/>`+solos(s.v).replace(/CUR/g,s.cor)+'</g>'});
+   series.forEach((s,i)=>{const c=curva(s.v);if(c.ponte)temPonte=true;
+    g+=`<g class="pt-s" data-s="${i}"><path d="${c.cheio}" fill="none" stroke="${s.cor}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" ${s.dash?'stroke-dasharray="5 4"':''}/>`+
+     (c.ponte?`<path d="${c.ponte}" fill="none" stroke="${s.cor}" stroke-width="1.5" stroke-opacity=".55" stroke-dasharray="1 5" stroke-linecap="round"/>`:'')+'</g>'});
    g+=`<line class="pt-x" x1="0" x2="0" y1="${T}" y2="${T+ih}" stroke="currentColor" stroke-opacity=".35" visibility="hidden"/><g class="pt-dots"></g>`;
    g+=`<rect x="${L}" y="${T}" width="${iw}" height="${ih}" fill="transparent" class="pt-hit"/>`;
-   const leg=series.map((s,i)=>`<span class="pt-lg${series.length>1&&!s.dash?' pt-click':''}${st.hl===s.n?' on':''}" data-i="${i}"><i style="background:${s.dash?'transparent':s.cor};border-top:${s.dash?`2px dashed ${s.cor}`:'0'}"></i>${esc(s.n)}</span>`).join('')+(band?`<span class="pt-lg"><i style="background:${pal[0]};opacity:.25;height:10px"></i>metade do meio dos consultores (25% a 75%)</span>`:'');
+   const leg=series.map((s,i)=>`<span class="pt-lg${series.length>1&&!s.dash?' pt-click':''}${st.hl===s.n?' on':''}" data-i="${i}"><i style="background:${s.dash?'transparent':s.cor};border-top:${s.dash?`2px dashed ${s.cor}`:'0'}"></i>${esc(s.n)}</span>`).join('')+(band?`<span class="pt-lg"><i style="background:${pal[0]};opacity:.25;height:10px"></i>metade do meio dos consultores (25% a 75%)</span>`:'')+(temPonte?`<span class="pt-lg pt-mf2"><i style="border-top:2px dotted currentColor;opacity:.6"></i>pontilhado = dias sem venda (linha só ligada)</span>`:'');
    const sl=(k,t,vals,cur,fmt=v=>v)=>`<label class="pt-f"><span>${t}</span><select data-pt="${k}"><option value="">Todos</option>${vals.map(v=>`<option value="${esc(v.id??v)}" ${String(v.id??v)===cur?'selected':''}>${esc(fmt(v))}</option>`).join('')}</select></label>`;
-   const ult=series.map(s=>{const k=s.v.map((v,i)=>v!=null?i:-1).filter(i=>i>=0).pop();return k==null?null:{s,k,v:s.v[k]}}).filter(Boolean);
-   const tab=`<details class="pt-tab"><summary>Ver em tabela</summary><div class="pt-tw"><table><thead><tr><th>Dia</th>${series.map(s=>`<th>${esc(s.n)}</th>`).join('')}</tr></thead><tbody>${o.dias.map((d,k)=>`<tr><td>${esc(d.lab)}</td>${series.map(s=>`<td>${f0(s.v[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
-   el.innerHTML=`<div class="pt-card"><div class="pt-hd"><h2>Performance por dia</h2><p>Nota de 0 a 100 de cada dia (mesma conta da coluna Performance, com os números do dia; pleno com 10 boletos) · ${st.loja?'um consultor por linha'+(fora>0?` (os 8 com mais boletos; ${fora} fora)`:'')+' · clique no nome para destacar':`média dos consultores ${filtrado?'do filtro':'da rede'} que venderam no dia`}${ult.length&&ult.length<=2?' · último dia: '+ult.map(u=>`${esc(u.s.n)} ${f0(u.v)} (${nivel(u.v)})`).join(' · '):''}</p></div>
-    <div class="pt-body"><div class="pt-ch"><div class="pt-legs">${leg}</div><div class="pt-svgw"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Performance por dia dos consultores">${g}</svg><div class="pt-tip" hidden></div></div>${series.length&&series.every(s=>s.v.every(v=>v==null))?'<p class="pt-vazio">Sem consultores com venda neste filtro.</p>':''}</div>
-    <aside class="pt-fs">${sl('praca','Praça',uniq(lj.map(l=>l.praca)),st.praca)}${sl('gvo','Gerente',uniq(l1.map(l=>l.gvo)),st.gvo)}${sl('loja','Loja',lojasOpt,st.loja,l=>l.nome)}</aside></div>${tab}</div>`;
+   const ult=series.map(s=>{const k=s.d.map((v,i)=>v!=null?i:-1).filter(i=>i>=0).pop();return k==null?null:{s,k,v:s.d[k]}}).filter(Boolean);
+   const tab=`<details class="pt-tab"><summary>Ver em tabela</summary><div class="pt-tw"><table><thead><tr><th>Dia</th>${series.map(s=>`<th>${esc(s.n)}</th>`).join('')}</tr></thead><tbody>${o.dias.map((d,k)=>`<tr><td>${esc(d.lab)}</td>${series.map(s=>`<td>${f0(s.d[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+   el.innerHTML=`<div class="pt-card"><div class="pt-hd"><h2>Performance por dia</h2><p>Nota de 0 a 100 de cada dia (mesma conta da coluna Performance, com os números do dia; pleno com 10 boletos)${st.mm?' · linha = média dos últimos 3 dias com venda':''} · ${st.loja?'um consultor por linha'+(fora>0?` (os 8 com mais boletos; ${fora} fora)`:'')+' · clique no nome para destacar':`média dos consultores ${filtrado?'do filtro':'da rede'} que venderam no dia`}${ult.length&&ult.length<=2?' · último dia: '+ult.map(u=>`${esc(u.s.n)} ${f0(u.v)} (${nivel(u.v)})`).join(' · '):''}</p></div>
+    <div class="pt-body"><div class="pt-ch"><div class="pt-legs">${leg}</div><div class="pt-svgw"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Performance por dia dos consultores">${g}</svg><div class="pt-tip" hidden></div></div>${series.length&&series.every(s=>s.d.every(v=>v==null))?'<p class="pt-vazio">Sem consultores com venda neste filtro.</p>':''}</div>
+    <aside class="pt-fs"><div class="pt-f"><span>Linha</span><div class="pt-seg"><button data-mm="1" class="${st.mm?'on':''}">Média 3 dias</button><button data-mm="0" class="${st.mm?'':'on'}">Dia a dia</button></div></div>${sl('praca','Praça',uniq(lj.map(l=>l.praca)),st.praca)}${sl('gvo','Gerente',uniq(l1.map(l=>l.gvo)),st.gvo)}${sl('loja','Loja',lojasOpt,st.loja,l=>l.nome)}</aside></div>${tab}</div>`;
+   el.querySelectorAll('[data-mm]').forEach(b=>b.addEventListener('click',()=>{st.mm=b.dataset.mm==='1';draw()}));
    el.querySelectorAll('[data-pt]').forEach(s=>s.addEventListener('change',e=>{const k=e.target.dataset.pt;st[k]=e.target.value;if(k==='praca'){st.gvo='';st.loja=''}if(k==='gvo')st.loja='';draw()}));
    // destaque: clicar no nome da legenda fixa um consultor (os outros ficam apagados); passar o mouse destaca por um instante
    const hl=n=>{const i=series.findIndex(s=>s.n===n);el.querySelectorAll('.pt-s').forEach(gg=>{const on=i<0||+gg.dataset.s===i;gg.style.opacity=on?1:.15;gg.querySelector('path').setAttribute('stroke-width',i>=0&&on?3:2)})};
@@ -101,8 +115,8 @@
    const mv=ev=>{const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*W,k=Math.max(0,Math.min(nd-1,Math.round((px-L)/(iw||1)*(nd-1))));
     xl.setAttribute('x1',x(k));xl.setAttribute('x2',x(k));xl.setAttribute('visibility','visible');
     dots.innerHTML=series.filter(s=>!st.hl||s.n===st.hl||s.dash).map(s=>s.v[k]==null?'':`<circle cx="${x(k)}" cy="${y(s.v[k])}" r="4.5" fill="${s.cor}" stroke="var(--card,#fff)" stroke-width="2"/>`).join('');
-    const ls=series.map(s=>({s,v:s.v[k]})).filter(o=>!st.hl||o.s.n===st.hl||o.s.dash).sort((a,b)=>(b.v??-1)-(a.v??-1));
-    tip.innerHTML=`<b>${esc(o.dias[k].lab)}</b>`+ls.map(({s,v})=>`<div><i style="background:${s.cor}"></i>${esc(s.n)}<span>${v==null?'sem venda':f0(v)+' · '+nivel(v)}</span></div>`).join('')+(band&&band[k]?`<div class="pt-mf">metade do meio: ${f0(band[k][0])} a ${f0(band[k][1])}${series[0].cnt?` · ${series[0].cnt[k]} consultores`:''}</div>`:series[0]&&series[0].cnt?`<div class="pt-mf">${series[0].cnt[k]} consultores com venda</div>`:'');
+    const ls=series.map(s=>({s,v:s.d[k],m:s.v[k]})).filter(o=>!st.hl||o.s.n===st.hl||o.s.dash).sort((a,b)=>(b.v??-1)-(a.v??-1));
+    tip.innerHTML=`<b>${esc(o.dias[k].lab)}</b>`+ls.map(({s,v,m})=>`<div><i style="background:${s.cor}"></i>${esc(s.n)}<span>${v==null?'sem venda':f0(v)+' · '+nivel(v)+(st.mm&&m!=null&&Math.round(m)!==Math.round(v)?` <small style="opacity:.65;font-weight:500">(3 dias ${f0(m)})</small>`:'')}</span></div>`).join('')+(band&&band[k]?`<div class="pt-mf">metade do meio: ${f0(band[k][0])} a ${f0(band[k][1])}${series[0].cnt?` · ${series[0].cnt[k]} consultores`:''}</div>`:series[0]&&series[0].cnt?`<div class="pt-mf">${series[0].cnt[k]} consultores com venda</div>`:'');
     tip.hidden=false;const tx=x(k)/W*r.width;tip.style.left=(tx>r.width*.6?tx-tip.offsetWidth-12:tx+12)+'px'};
    svg.addEventListener('mousemove',mv);svg.addEventListener('mouseleave',()=>{tip.hidden=true;xl.setAttribute('visibility','hidden');dots.innerHTML=''});
   };
@@ -122,6 +136,7 @@
 .pt-tip{position:absolute;top:8px;min-width:190px;max-width:280px;background:var(--card,#fff);border:1px solid var(--border,#d1d5db);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.18);pointer-events:none;z-index:5}
 .pt-tip div{display:flex;align-items:center;gap:6px;margin-top:3px}.pt-tip div span{margin-left:auto;padding-left:10px;font-variant-numeric:tabular-nums;font-weight:600}
 .pt-tip i{width:8px;height:8px;border-radius:50%;flex:none}.pt-tip .pt-mf{opacity:.7;font-size:11px;margin-top:6px}
+.pt-seg{display:flex;border:1px solid var(--border,#d1d5db);border-radius:10px;overflow:hidden}.pt-seg button{flex:1;border:0;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:600;padding:7px 4px;cursor:pointer;opacity:.7}.pt-seg button.on{background:rgba(127,127,127,.18);opacity:1}
 .pt-vazio{font-size:13px;opacity:.7;text-align:center;margin:8px 0 0}
 .pt-tab{margin-top:10px;font-size:12.5px}.pt-tab summary{cursor:pointer;opacity:.75}.pt-tw{overflow:auto;max-height:320px;margin-top:6px}
 .pt-tab table{border-collapse:collapse;width:100%}.pt-tab th,.pt-tab td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--border,#e5e7eb);white-space:nowrap}.pt-tab th:first-child,.pt-tab td:first-child{text-align:left}
