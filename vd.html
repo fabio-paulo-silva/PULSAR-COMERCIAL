@@ -815,6 +815,9 @@ dialog .hd h3{font-size:18px}
 .tcmp td.dl.dn{background:oklch(0.58 0.21 22 / .16);color:var(--destructive)}
 .tcmp td.dl.na{color:var(--muted-fg);font-weight:500}
 .tcmp tr.tot td{font-weight:800;background:var(--muted)}
+.tgp td.dl small{display:block;font-size:10.5px;font-weight:500;opacity:.85;margin-top:2px}.tgp td.gpc{min-width:170px}
+.gpb{position:relative;height:10px;border-radius:5px;background:var(--muted);margin:2px 0 4px}.gpb i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}.gpb i.ok{background:oklch(0.72 0.17 152)}.gpb i.bad{background:oklch(0.62 0.2 22)}
+.gpb b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg,currentColor);margin-left:-1px}.gpb u{position:absolute;top:-3px;bottom:-3px;width:0;border-left:2px dashed var(--muted-fg);margin-left:-1px}
 .tcmp tr.tot td.dl.up{background:oklch(0.72 0.17 152 / .3)} .tcmp tr.tot td.dl.dn{background:oklch(0.58 0.21 22 / .22)}
 </style>
 </head>
@@ -1166,6 +1169,26 @@ function vOportInat(ps){
   <details class="nota"><summary>Como ler</summary>Faixa = ciclos sem comprar no início do ciclo ${esc(V.ciclo)} (A1 comprou no ciclo anterior; A2–A3 de 2 a 3 ciclos; I4–I6 inativas). Quem ainda não comprou está na faixa exata; quem já comprou só pode ser separado por grupo, porque a base é uma foto de agora. Quem fez o 1º pedido neste ciclo fica fora.</details>
  </section>`;
 }
+// Atividade por papel × GAP de receita (PDVs do filtro; soma da base inteira, não só das cidades atendidas):
+// GAP hoje = revendedores abaixo do ritmo de hoje (ativos − deveria) × RPA do papel;
+// falta para a meta do ciclo = (meta de atividade × base − ativos) × RPA do papel
+function cardGapPapel(ps){
+ const L=V.papeis.map(q=>{const c=soma(ps.map(x=>cel(x,q)));if(!c.b)return null;const r=rpaP(q),gap=c.real-c.necD,falta=Math.max(0,Math.ceil(c.meta-c.real));
+  return{q,b:c.b,real:c.real,necD:c.necD,meta:c.meta,mp:V.metaPapel[q],gap,r,gR:Math.min(0,gap)*r,falta,fR:falta*r}}).filter(Boolean);
+ if(!L.length)return '';
+ const T=L.reduce((t,o)=>{['b','real','necD','meta','gR','fR','falta'].forEach(k=>t[k]=(t[k]||0)+o[k]);return t},{});T.gap=sum(L.map(o=>Math.min(0,o.gap)));T.tot=1;
+ const mx=Math.min(-1,...L.map(o=>o.gR)),pior=[...L].sort((a,b)=>a.gR-b.gR)[0];
+ const barra=o=>{const a=o.b?o.real/o.b:0,d=o.b?o.necD/o.b:0,m=o.mp;return `<div class="gpb" title="ativos ${pct(a,1)} · deveria hoje ${pct(d,1)} · meta do ciclo ${pct(m,0)}"><i style="width:${Math.min(100,a*100)}%" class="${a>=d?'ok':'bad'}"></i><b style="left:${Math.min(100,d*100)}%"></b><u style="left:${Math.min(100,m*100)}%"></u></div>`};
+ const gcel=o=>o.gR<0?`<td class="dl dn" style="background:oklch(0.58 0.21 22 / ${(.1+.5*Math.sqrt(Math.min(1,o.gR/mx))).toFixed(2)})">${brlK(o.gR)}<small>${o.tot?`${sg(o.gap)} rev. abaixo do ritmo`:`${sg(o.gap)} rev. × RPA ${brl(o.r)}`}</small></td>`:`<td class="dl up">no ritmo<small>${sg(o.gap)} rev.</small></td>`;
+ const lin=(o,tot)=>`<tr class="${tot?'tot':''}"><td class="l">${tot?'<b>Total</b>':`<span class="gq">${papIc(o.q)}<b>${esc(o.q.replace(' GB',''))}</b></span>`}</td>
+  <td class="v">${fx(o.b)}</td><td class="v">${fx(o.real)}<small>${pct(o.b?o.real/o.b:0,1)}</small></td>
+  <td class="v gpc">${barra(tot?{...o,mp:o.b?o.meta/o.b:0}:o)}<small>deveria ${pct(o.b?o.necD/o.b:0,1)} · meta ${pct(tot?(o.b?o.meta/o.b:0):o.mp,0)}</small></td>
+  ${gcel(o)}<td class="v">${o.falta?fx(o.falta):'—'}<small>${o.falta?'rev. para a meta':'meta batida'}</small></td><td class="v"><b>${o.fR?brlK(o.fR):'—'}</b></td></tr>`;
+ return `<div class="card"><div class="card-hd"><div><h2>Atividade por papel × GAP de receita</h2><p>${T.gR<0?`Atividade abaixo do ritmo de hoje = <b class="c-bad">${brlK(T.gR)}</b> de receita que já deveria ter entrado${pior&&pior.gR<0?` · maior: <b>${esc(pior.q.replace(' GB',''))}</b> (${brlK(pior.gR)})`:''}`:'Todos os papéis no ritmo da meta de atividade'} · até ${ddm(dataDia(V.D))}</p></div><span class="icchip t-accent">${ic('banknote')}</span></div>
+  <div class="tw"><table class="tcmp tgp"><thead><tr><th class="l">Papel</th><th>Base</th><th>Ativos</th><th>Atividade × ritmo × meta</th><th>GAP de receita hoje</th><th>Falta para a meta do ciclo</th><th>Receita até a meta</th></tr></thead><tbody>
+  ${L.map(o=>lin(o)).join('')}${lin(T,true)}</tbody></table></div>
+  <p class="nota" style="padding:0 20px 14px">GAP de receita hoje = revendedores abaixo do que deveria estar ativo hoje (pela curva da meta) × RPA do papel (receita média por ativo no ciclo); papel no ritmo não compensa outro. Falta para a meta = revendedores que ainda precisam comprar para chegar à meta de atividade do papel no ciclo × RPA. Barra: preenchido = ativos · traço escuro = deveria hoje · traço tracejado = meta do ciclo. Base inteira dos PDVs do filtro.</p></div>`;
+}
 function vOport(ps){
  if(S.vis==='inat')return vOportInat(ps);
  const ids=new Set(ps.map(x=>x.id)),D=V.D;
@@ -1195,6 +1218,7 @@ function vOport(ps){
  const cob=V.cobertura;
  $('view').innerHTML=`<section class="sec">
   ${vtool(`${cid.length} cidades · ativos até ${ddm(dataDia(D))}`)}
+  ${cardGapPapel(ps)}
   ${top.length?`<div class="card"><div class="card-hd"><div><h2>Por onde começar</h2><p>Cidade × papel com mais revendedores abaixo do ritmo</p></div><span class="icchip t-accent">${ic('target')}</span></div>
    <div class="toplist">${top.map((o,i)=>`<div class="topi"><span class="tr">${i+1}</span>
     <div class="tm"><p class="tn">${esc(o.c.n)} <span class="ftag f1">${esc(o.q.replace(' GB',''))}</span></p>
