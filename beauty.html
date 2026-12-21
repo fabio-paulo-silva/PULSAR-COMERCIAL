@@ -890,7 +890,7 @@ const nivelPerf=v=>v<25?'Crítica':v<50?'Abaixo':v<75?'Boa':'Ótima',corPerf=v=>
 const notaFaixa=x=>x<=0?0:x<.15?x/.15*35:x<.20?35+(x-.15)/.05*20:x<.25?55+(x-.20)/.05*20:Math.min(100,75+(x-.25)/.07*25);
 const notaBtbp=(bt,bp)=>bp==null?notaFaixa(bt):(notaFaixa(bt)+notaFaixa(bp))/2;
 const penalBtbp=n=>n>=55?1:.6+.4*n/55;
-function performance(xs,pleno){
+function perfConsultores(xs,pleno){   // não chamar de "performance": sobrescreve window.performance do navegador
  const G={};xs.filter(x=>x.bol>0).forEach(x=>{(G[x.grupo]=G[x.grupo]||[]).push(x)});
  for(const g in G){const cs=G[g];if(cs.length<3)continue;
   const T={rec:0,bol:0,it:0,b1:0,bt:0,bp:0,bpe:0};cs.forEach(x=>{for(const k in T)T[k]+=k==='rec'?x.real:x[k]});
@@ -964,7 +964,7 @@ function tabelaCons(){
   if(S.sel.has(d)){x.real+=r;x.bol+=b;x.it+=i;x.b1+=b1||0;x.bt+=bt||0;x.bp+=bp||0;x.bpe+=bpe||0}
  }
  const todos=Object.values(g).filter(x=>x.meta>0||x.real>0);GAPC=null;
- performance(todos,M_||!umDia()?Math.min(100,10*S.sel.size):10);   // percentil contra a rede toda (mesmo cluster), antes dos filtros
+ perfConsultores(todos,M_||!umDia()?Math.min(100,10*S.sel.size):10);   // percentil contra a rede toda (mesmo cluster), antes dos filtros
  const filtro=S.reg||S.praca||S.gcv||S.gvo||S.loja;let rows=todos.filter(x=>(!filtro||(x.l&&passa(x.l)))&&(!S.cons||x.id===S.cons));
  rows.forEach(x=>{const d=deixouGanhar(x);x.dg=d?d.v:null;x.alav=d?d.alav:[]});
  const vs=rows.filter(x=>x.perf!=null&&x.dg!=null).map(x=>x.dg).sort((a,b)=>a-b),nv=vs.length,med=nv?(nv%2?vs[(nv-1)/2]:(vs[nv/2-1]+vs[nv/2])/2):0;
