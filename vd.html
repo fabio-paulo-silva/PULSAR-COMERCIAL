@@ -1173,7 +1173,9 @@ function vOportInat(ps){
 // GAP hoje = revendedores abaixo do ritmo de hoje (ativos − deveria) × RPA do papel;
 // falta para a meta do ciclo = (meta de atividade × base − ativos) × RPA do papel
 function cardGapPapel(ps){
- const L=V.papeis.map(q=>{const c=soma(ps.map(x=>cel(x,q)));if(!c.b)return null;const r=rpaP(q),gap=c.real-c.necD,falta=Math.max(0,Math.ceil(c.meta-c.real));
+ const L=V.papeis.map(q=>{const c=soma(ps.map(x=>cel(x,q)));if(!c.b)return null;
+  c.necD=Math.round(c.meta*curvaP(q,V.D));   // ritmo do conjunto (arredondar PDV a PDV inflava papéis pequenos, ex.: 1 Diamante = 100%)
+ const r=rpaP(q),gap=c.real-c.necD,falta=Math.max(0,Math.ceil(c.meta-c.real));
   return{q,b:c.b,real:c.real,necD:c.necD,meta:c.meta,mp:V.metaPapel[q],gap,r,gR:Math.min(0,gap)*r,falta,fR:falta*r}}).filter(Boolean);
  if(!L.length)return '';
  const T=L.reduce((t,o)=>{['b','real','necD','meta','gR','fR','falta'].forEach(k=>t[k]=(t[k]||0)+o[k]);return t},{});T.gap=sum(L.map(o=>Math.min(0,o.gap)));T.tot=1;
