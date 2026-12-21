@@ -419,6 +419,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 
 <script src="config.js"></script>
 <script src="uso.js"></script>
+<script src="perf_temporal.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const CONF=window.PULSAR_CONFIG||{ambiente:'desenvolvimento',planilha:{url:'',chave:''}};
@@ -938,6 +939,17 @@ function gapConsultores(){   // id|dia -> meta com GAP (sobre a meta já com des
 // Gestor que vende na própria loja não entra como consultor (mesmo primeiro e último nome do GVO/gerente da loja)
 const tokNome=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().split(/\s+/).filter(Boolean);
 const mesmoNome=(a,b)=>{const x=tokNome(a),y=tokNome(b);return x.length>0&&y.length>0&&x[0]===y[0]&&x[x.length-1]===y[y.length-1]};
+// Performance por dia (fim da aba Consultores): dias do mês até o último com venda, nota de cada dia (perf_temporal.js)
+function perfTemporalDia(){
+ const C=B.consultores;if(!window.PerfTemporal||!C||!C.linhas.length)return;
+ const mes=S.dia.slice(0,7),ult=ultimoDado(),lj={};B.varejo.lojas.forEach(l=>{if(!lj[l.id])lj[l.id]=l});
+ const ds=B.dias.filter(d=>d.slice(0,7)===mes&&d<=ult),ix=Object.fromEntries(ds.map((d,k)=>[d,k])),g={};
+ for(const [id,d,,r,b,i,b1,bt,bp,bpe] of C.linhas){const k=ix[d];if(k==null||!(b>0))continue;
+  const inf=C.info[id]||[id,''],l=lj[inf[1]];if(l&&(mesmoNome(inf[0],l.gvo)||mesmoNome(inf[0],l.gcv)))continue;
+  const x=g[id]=g[id]||{id,nome:inf[0],grupo:l&&/^qdb/i.test(l.nome)?'QDB':(l&&l.cluster)||'—',loja:l?{id:l.id,nome:l.nome,praca:l.praca,gvo:l.gvo}:null,v:Array(ds.length).fill(null)};
+  const o=x.v[k]=x.v[k]||{real:0,bol:0,it:0,b1:0,bt:0,bp:0,bpe:0};o.real+=r||0;o.bol+=b||0;o.it+=i||0;o.b1+=b1||0;o.bt+=bt||0;o.bp+=bp||0;o.bpe+=bpe||0}
+ PerfTemporal.mount($('ptemp'),{dias:ds.map(d=>({lab:d.slice(8,10)+'/'+d.slice(5,7)})),cons:Object.values(g),init:{praca:S.praca||'',gvo:S.gvo||'',loja:S.loja||''},metaBT:META_BT,metaBP:META_BP});
+}
 function tabelaCons(){
  const C=B.consultores;if(!C||!C.linhas.length)return '<div class="card"><div class="card-hd"><div><h2>Consultores</h2></div></div><p class="mf" style="padding:16px 20px">Sem metas por consultor neste mês.</p></div>';
  const lj={};B.varejo.lojas.forEach(l=>{if(!lj[l.id])lj[l.id]=l});
@@ -1041,8 +1053,9 @@ function render(){
  const ls=linhas(),a=agg(S.canal==='hub'?ls.filter(l=>l.meta>0):ls);
  $('aviso').innerHTML=!ls.length?'<div class="aviso">Sem meta para este filtro.</div>':'';
  kpis(a,ls);
- $('tabelas').innerHTML=S.canal==='cons'?tabelaCons():S.canal==='vddet'?detalheVD(ls):S.canal==='ranking'?tabelaRanking(ls):S.canal==='hub'?tabelaHub(ls):(S.canal!=='vd'?tabelaVarejo(ls):'')+(S.canal!=='varejo'?tabelaVD(ls):'');
+ $('tabelas').innerHTML=S.canal==='cons'?tabelaCons()+'<div id="ptemp"></div>':S.canal==='vddet'?detalheVD(ls):S.canal==='ranking'?tabelaRanking(ls):S.canal==='hub'?tabelaHub(ls):(S.canal!=='vd'?tabelaVarejo(ls):'')+(S.canal!=='varejo'?tabelaVD(ls):'');
  $('consBox').hidden=S.canal!=='cons';
+ if(S.canal==='cons')perfTemporalDia();
  $('cardCurva').hidden=$('cardAcum').hidden=S.canal==='ranking'||S.canal==='vddet'||S.canal==='cons';
  $('cardHoraMes').hidden=$('cardCurva').hidden||S.visao!=='mes';
  if(!$('cardHoraMes').hidden)graficoHoraMes();
