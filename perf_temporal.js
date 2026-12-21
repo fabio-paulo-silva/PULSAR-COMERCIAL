@@ -17,7 +17,7 @@
  const PAL={light:['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647'],dark:['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263']};
 
  // nota de cada consultor em cada dia: {id: [nota|null por dia]}
- function notas(cons,nd,mBT,mBP){
+ function notas(cons,nd,mBT,mBP,det){
   const out={};cons.forEach(c=>out[c.id]=Array(nd).fill(null));
   const btbp=x=>(Math.min(1.5,x.bol?(x.bt/x.bol)/mBT:0)+Math.min(1.5,x.bpe?(x.bp/x.bpe)/mBP:0))/2;
   for(let k=0;k<nd;k++){
@@ -30,6 +30,7 @@
     const V={};for(const q of ['ipb','pm','b1'])V[q]=A.map(o=>o.a[q]).sort((a,b)=>a-b);
     A.forEach(({c,x,a})=>{const nb=x.bpe?(notaFaixa((x.bt||0)/x.bol)+notaFaixa((x.bp||0)/x.bpe))/2:notaFaixa((x.bt||0)/x.bol);
      const P={ipb:pctil(V.ipb,a.ipb),b1:100-pctil(V.b1,a.b1),pm:pctil(V.pm,a.pm),btbp:nb};
+     if(det)(det[c.id]=det[c.id]||[])[k]=P;
      out[c.id][k]=(P.ipb*PESO.ipb+P.b1*PESO.b1+P.btbp*PESO.btbp+P.pm*PESO.pm)/10*penal(nb)})}
   }
   return out;
@@ -37,11 +38,61 @@
 
  function mount(el,o){
   if(!el)return;
-  const nd=o.dias.length,N=notas(o.cons,nd,o.metaBT||.32,o.metaBP||.30);
+  const nd=o.dias.length,DET={},N=notas(o.cons,nd,o.metaBT||.32,o.metaBP||.30,DET);
   const st=el._pt||(el._pt={praca:'',gvo:'',loja:''});
   if(o.init&&!el._ptInit){Object.assign(st,o.init);el._ptInit=1}
   const dark=(()=>{const m=getComputedStyle(document.body).backgroundColor.match(/\d+/g);return m?(+m[0]*.3+ +m[1]*.59+ +m[2]*.11)<110:false})();
   const pal=PAL[dark?'dark':'light'];
+  // ===== Mapa de constância: consultor × dia, cor pela faixa da nota, com média, dias bons, oscilação, tendência e perfil =====
+  const COR=dark?{c:'#e5484d',a:'#d9901b',b:'#3f8f5a',o:'#3ecf7a',s:'rgba(160,160,160,.30)'}:{c:'#e5484d',a:'#f5a524',b:'#93d3a2',o:'#1f9d55',s:'rgba(127,127,127,.13)'};
+  const corN=v=>v==null?COR.s:v<25?COR.c:v<50?COR.a:v<75?COR.b:COR.o;
+  const PERF={ruim:{n:'Constante ruim',o:0,c:'p-ruim',d:'média abaixo de 35 todo dia: é método, não sorte — 1:1 e treino'},
+   osc:{n:'Oscila',o:1,c:'p-osc',d:'bons e ruins se alternam (variação média de 25+ pontos de um dia para o outro): ver o que muda nos dias ruins'},
+   reg:{n:'Regular',o:2,c:'p-reg',d:'média entre 35 e 50, sem grandes saltos'},
+   boa:{n:'Constante boa',o:3,c:'p-boa',d:'média 50+ sem grandes saltos: reconhecer'},
+   poucos:{n:'Poucos dias',o:4,c:'p-pou',d:'menos de 5 dias com venda no período'}};
+  const OSC_ALTA=25,OSC_BAIXA=15;
+  const COMP={ipb:'IPB',b1:'%B1',pm:'Preço médio',btbp:'BT/BP'};
+  function resumo(c){
+   const v=N[c.id],ks=v.map((x,k)=>x!=null?k:-1).filter(k=>k>=0),ds=ks.map(k=>v[k]),n=ds.length;if(!n)return null;
+   const media=ds.reduce((a,b)=>a+b,0)/n,bons=ds.filter(x=>x>=50).length/n;
+   let osc=null;if(n>=2){let s=0;for(let i=1;i<n;i++)s+=Math.abs(ds[i]-ds[i-1]);osc=s/(n-1)}
+   let tend=0,dt=null;if(n>=8){const u=ds.slice(-5),a=ds.slice(0,-5);dt=u.reduce((x,y)=>x+y,0)/u.length-a.reduce((x,y)=>x+y,0)/a.length;tend=dt>=10?1:dt<=-10?-1:0}
+   const pf=n<5?'poucos':osc>=OSC_ALTA?'osc':media>=50?'boa':media<35?'ruim':'reg';
+   return{c,media,bons,osc,tend,dt,pf,n}
+  }
+  function mapa(sel,aside){
+   const rs=sel.map(resumo).filter(Boolean),cnt={};rs.forEach(r=>cnt[r.pf]=(cnt[r.pf]||0)+1);
+   if(st.pf&&!cnt[st.pf])st.pf='';
+   const ord=st.ord||['pf',1],K={nome:r=>r.c.nome,media:r=>r.media,bons:r=>r.bons,osc:r=>r.osc??-1,tend:r=>r.dt??0,pf:r=>PERF[r.pf].o*1000+r.media};
+   const rows=rs.filter(r=>!st.pf||r.pf===st.pf).sort((a,b)=>{const x=K[ord[0]](a),y=K[ord[0]](b);return(typeof x==='string'?x.localeCompare(y,'pt-BR'):x-y)*ord[1]});
+   const th=(k,t,cls='')=>`<th class="pt-sort ${cls}" data-ord="${k}">${t}${ord[0]===k?(ord[1]>0?' ↑':' ↓'):''}</th>`;
+   const oscTxt=o=>o==null?'—':`${f0(o)} <small>${o>=OSC_ALTA?'alta':o>=OSC_BAIXA?'média':'baixa'}</small>`;
+   const tendTxt=r=>r.dt==null?'<span class="pt-mu">—</span>':r.tend>0?`<b class="pt-up">↑ melhorando</b>`:r.tend<0?`<b class="pt-dn">↓ piorando</b>`:'<span class="pt-mu">estável</span>';
+   const chips=Object.entries(PERF).filter(([k])=>cnt[k]).map(([k,P])=>`<button class="pt-chip ${P.c} ${st.pf===k?'on':''}" data-pf="${k}" title="${esc(P.d)}">${P.n} <b>${cnt[k]}</b></button>`).join('');
+   el.innerHTML=`<div class="pt-card"><div class="pt-hd"><h2>Constância da performance</h2><p>Cada quadrado é a nota de um dia (mesma conta da coluna Performance, com os números do dia; pleno com 10 boletos) · ordenado por perfil: quem precisa de ação primeiro · passe o mouse no quadrado para ver a nota e o ponto fraco do dia</p></div>
+    <div class="pt-body"><div class="pt-ch">
+     <div class="pt-chips"><button class="pt-chip ${!st.pf?'on':''}" data-pf="">Todos <b>${rs.length}</b></button>${chips}</div>
+     <div class="pt-legs"><span class="pt-lg"><i class="pt-sq" style="background:${COR.c}"></i>Crítica (&lt;25)</span><span class="pt-lg"><i class="pt-sq" style="background:${COR.a}"></i>Abaixo (25–49)</span><span class="pt-lg"><i class="pt-sq" style="background:${COR.b}"></i>Boa (50–74)</span><span class="pt-lg"><i class="pt-sq" style="background:${COR.o}"></i>Ótima (75+)</span><span class="pt-lg"><i class="pt-sq" style="background:${COR.s}"></i>sem venda</span></div>
+     ${rows.length?`<div class="pt-mw"><table class="pt-map"><thead><tr>${th('nome','Consultor','pt-nm')}${o.dias.map(d=>`<th class="pt-dd">${esc(d.lab.slice(0,2))}</th>`).join('')}${th('media','Média','pt-r')}${th('bons','Dias bons','pt-r')}${th('osc','Oscilação','pt-r')}${th('tend','Tendência','pt-r')}${th('pf','Perfil','pt-r')}</tr></thead><tbody>
+     ${rows.map((r,i)=>`<tr><td class="pt-nm"><p>${esc(r.c.nome)}</p><small>${esc(r.c.loja.nome)}${st.gvo||st.loja?'':' · '+esc(r.c.loja.gvo||'')}</small></td>${N[r.c.id].map((v,k)=>`<td class="pt-c" data-r="${i}" data-k="${k}"><i style="background:${corN(v)}"></i></td>`).join('')}
+      <td class="pt-r"><b>${f0(r.media)}</b></td><td class="pt-r">${Math.round(r.bons*100)}%</td><td class="pt-r">${oscTxt(r.osc)}</td><td class="pt-r">${tendTxt(r)}</td><td class="pt-r"><span class="pt-pf ${PERF[r.pf].c}" title="${esc(PERF[r.pf].d)}">${PERF[r.pf].n}</span></td></tr>`).join('')}
+     </tbody></table><div class="pt-tip" hidden></div></div>`:'<p class="pt-vazio">Sem consultores com venda neste filtro.</p>'}
+     <p class="pt-nota">Média = nota média dos dias com venda · Dias bons = % dos dias com nota 50+ · Oscilação = quanto a nota muda, em média, de um dia com venda para o seguinte (baixa até 15, alta 25+) · Tendência = média dos últimos 5 dias com venda contra os anteriores (±10 pontos) · Perfil: Constante ruim (média &lt;35), Regular (35–49), Constante boa (50+), Oscila (oscilação alta, qualquer média), Poucos dias (&lt;5 dias com venda).</p>
+    </div><aside class="pt-fs">${aside}</aside></div></div>`;
+   el.querySelectorAll('[data-pf]').forEach(b=>b.addEventListener('click',()=>{st.pf=b.dataset.pf;draw()}));
+   el.querySelectorAll('[data-ord]').forEach(h=>h.addEventListener('click',()=>{const k=h.dataset.ord;st.ord=[k,ord[0]===k?-ord[1]:(k==='nome'||k==='pf'?1:-1)];draw()}));
+   const tb=el.querySelector('.pt-map'),tip=el.querySelector('.pt-mw .pt-tip');if(!tb)return;
+   tb.addEventListener('mouseover',e=>{const td=e.target.closest('td.pt-c');if(!td){tip.hidden=true;return}
+    const r=rows[+td.dataset.r],k=+td.dataset.k,v=N[r.c.id][k],P=(DET[r.c.id]||[])[k];
+    let fr='';if(P){const w=Object.entries(P).sort((a,b)=>a[1]-b[1])[0];fr=`<div class="pt-mf">ponto fraco do dia: <b>${COMP[w[0]]}</b> (${f0(w[1])} de 100)</div>`}
+    const x=r.c.v[k];
+    tip.innerHTML=`<b>${esc(r.c.nome)} · ${esc(o.dias[k].lab)}</b>`+(v==null?`<div>${x&&x.bol?'grupo pequeno no dia, sem nota':'sem venda'}</div>`:`<div><i style="background:${corN(v)}"></i>nota<span>${f0(v)} · ${nivel(v)}</span></div>${x?`<div class="pt-mf">${f0(x.bol)} boletos · IPB ${(x.it/x.bol).toFixed(2).replace('.',',')} · %B1 ${Math.round((x.b1||0)/x.bol*100)}% · BT ${Math.round((x.bt||0)/x.bol*100)}%</div>`:''}${fr}`);
+    tip.hidden=false;const w=el.querySelector('.pt-mw'),R0=w.getBoundingClientRect(),c=td.getBoundingClientRect();
+    let lx=c.left-R0.left+w.scrollLeft+16;if(lx+tip.offsetWidth>w.scrollLeft+w.clientWidth)lx=c.left-R0.left+w.scrollLeft-tip.offsetWidth-8;
+    tip.style.left=lx+'px';tip.style.top=(c.top-R0.top+w.scrollTop+16)+'px'});
+   tb.addEventListener('mouseleave',()=>tip.hidden=true);
+  }
   const draw=()=>{
    const lj=o.cons.map(c=>c.loja).filter(Boolean);
    const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>String(x).localeCompare(String(y),'pt-BR'));
@@ -51,6 +102,13 @@
    const lojasOpt=[...new Map(l2.map(l=>[l.id,l])).values()].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
    const sel=o.cons.filter(c=>c.loja&&(!st.praca||c.loja.praca===st.praca)&&(!st.gvo||c.loja.gvo===st.gvo)&&(!st.loja||c.loja.id===st.loja));
    const filtrado=st.praca||st.gvo||st.loja;
+   if(!st.modo)st.modo='mapa';
+   const segModo=`<div class="pt-f"><span>Visão</span><div class="pt-seg"><button data-modo="mapa" class="${st.modo==='mapa'?'on':''}">Constância</button><button data-modo="linhas" class="${st.modo==='linhas'?'on':''}">Linhas</button></div></div>`;
+   const slF=(k,t,vals,cur,fmt=v=>v)=>`<label class="pt-f"><span>${t}</span><select data-pt="${k}"><option value="">Todos</option>${vals.map(v=>`<option value="${esc(v.id??v)}" ${String(v.id??v)===cur?'selected':''}>${esc(fmt(v))}</option>`).join('')}</select></label>`;
+   const filtrosHTML=slF('praca','Praça',uniq(lj.map(l=>l.praca)),st.praca)+slF('gvo','Gerente',uniq(l1.map(l=>l.gvo)),st.gvo)+slF('loja','Loja',lojasOpt,st.loja,l=>l.nome);
+   const ligar=()=>{el.querySelectorAll('[data-modo]').forEach(b=>b.addEventListener('click',()=>{st.modo=b.dataset.modo;draw()}));
+    el.querySelectorAll('[data-pt]').forEach(s=>s.addEventListener('change',e=>{const k=e.target.dataset.pt;st[k]=e.target.value;if(k==='praca'){st.gvo='';st.loja=''}if(k==='gvo')st.loja='';draw()}))};
+   if(st.modo==='mapa'){mapa(sel,segModo+filtrosHTML);ligar();return}
    // séries: com loja escolhida, um consultor por linha (até 8, os de mais boletos); sem loja, média do filtro + faixa do meio (p25–p75)
    let series=[],band=null;
    const media=cs=>N&&Array.from({length:nd},(_,k)=>{const v=cs.map(c=>N[c.id][k]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null});
@@ -101,9 +159,9 @@
    const tab=`<details class="pt-tab"><summary>Ver em tabela</summary><div class="pt-tw"><table><thead><tr><th>Dia</th>${series.map(s=>`<th>${esc(s.n)}</th>`).join('')}</tr></thead><tbody>${o.dias.map((d,k)=>`<tr><td>${esc(d.lab)}</td>${series.map(s=>`<td>${f0(s.d[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
    el.innerHTML=`<div class="pt-card"><div class="pt-hd"><h2>Performance por dia</h2><p>Nota de 0 a 100 de cada dia (mesma conta da coluna Performance, com os números do dia; pleno com 10 boletos)${st.mm?' · linha = média dos últimos 3 dias com venda':''} · ${st.loja?'um consultor por linha'+(fora>0?` (os 8 com mais boletos; ${fora} fora)`:'')+' · clique no nome para destacar':`média dos consultores ${filtrado?'do filtro':'da rede'} que venderam no dia`}${ult.length&&ult.length<=2?' · último dia: '+ult.map(u=>`${esc(u.s.n)} ${f0(u.v)} (${nivel(u.v)})`).join(' · '):''}</p></div>
     <div class="pt-body"><div class="pt-ch"><div class="pt-legs">${leg}</div><div class="pt-svgw"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Performance por dia dos consultores">${g}</svg><div class="pt-tip" hidden></div></div>${series.length&&series.every(s=>s.d.every(v=>v==null))?'<p class="pt-vazio">Sem consultores com venda neste filtro.</p>':''}</div>
-    <aside class="pt-fs"><div class="pt-f"><span>Linha</span><div class="pt-seg"><button data-mm="1" class="${st.mm?'on':''}">Média 3 dias</button><button data-mm="0" class="${st.mm?'':'on'}">Dia a dia</button></div></div>${sl('praca','Praça',uniq(lj.map(l=>l.praca)),st.praca)}${sl('gvo','Gerente',uniq(l1.map(l=>l.gvo)),st.gvo)}${sl('loja','Loja',lojasOpt,st.loja,l=>l.nome)}</aside></div>${tab}</div>`;
+    <aside class="pt-fs">${segModo}<div class="pt-f"><span>Linha</span><div class="pt-seg"><button data-mm="1" class="${st.mm?'on':''}">Média 3 dias</button><button data-mm="0" class="${st.mm?'':'on'}">Dia a dia</button></div></div>${filtrosHTML}</aside></div>${tab}</div>`;
    el.querySelectorAll('[data-mm]').forEach(b=>b.addEventListener('click',()=>{st.mm=b.dataset.mm==='1';draw()}));
-   el.querySelectorAll('[data-pt]').forEach(s=>s.addEventListener('change',e=>{const k=e.target.dataset.pt;st[k]=e.target.value;if(k==='praca'){st.gvo='';st.loja=''}if(k==='gvo')st.loja='';draw()}));
+   ligar();
    // destaque: clicar no nome da legenda fixa um consultor (os outros ficam apagados); passar o mouse destaca por um instante
    const hl=n=>{const i=series.findIndex(s=>s.n===n);el.querySelectorAll('.pt-s').forEach(gg=>{const on=i<0||+gg.dataset.s===i;gg.style.opacity=on?1:.15;gg.querySelector('path').setAttribute('stroke-width',i>=0&&on?3:2)})};
    hl(st.hl);
@@ -137,6 +195,24 @@
 .pt-tip div{display:flex;align-items:center;gap:6px;margin-top:3px}.pt-tip div span{margin-left:auto;padding-left:10px;font-variant-numeric:tabular-nums;font-weight:600}
 .pt-tip i{width:8px;height:8px;border-radius:50%;flex:none}.pt-tip .pt-mf{opacity:.7;font-size:11px;margin-top:6px}
 .pt-seg{display:flex;border:1px solid var(--border,#d1d5db);border-radius:10px;overflow:hidden}.pt-seg button{flex:1;border:0;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:600;padding:7px 4px;cursor:pointer;opacity:.7}.pt-seg button.on{background:rgba(127,127,127,.18);opacity:1}
+.pt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pt-chip{border:1px solid var(--border,#d1d5db);background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;cursor:pointer}.pt-chip b{margin-left:4px;font-variant-numeric:tabular-nums}.pt-chip.on{background:rgba(127,127,127,.2)}
+.pt-chip.p-ruim,.pt-pf.p-ruim{border-color:#e5484d;color:#e5484d}.pt-chip.p-osc,.pt-pf.p-osc{border-color:#d9901b;color:#c47f10}.pt-chip.p-boa,.pt-pf.p-boa{border-color:#1f9d55;color:#1f9d55}.pt-chip.p-reg,.pt-pf.p-reg,.pt-chip.p-pou,.pt-pf.p-pou{opacity:.85}
+.pt-chip.p-ruim.on{background:rgba(229,72,77,.14)}.pt-chip.p-osc.on{background:rgba(217,144,27,.16)}.pt-chip.p-boa.on{background:rgba(31,157,85,.14)}
+.pt-lg i.pt-sq{width:11px;height:11px;border-radius:3px}
+.pt-mw{position:relative;overflow:auto;max-height:560px;border:1px solid var(--border,#e5e7eb);border-radius:12px}
+.pt-map{border-collapse:separate;border-spacing:0;width:100%;font-size:12px}
+.pt-map th{position:sticky;top:0;background:var(--card,#fff);z-index:2;font-size:10.5px;font-weight:600;opacity:1;padding:6px 4px;border-bottom:1px solid var(--border,#e5e7eb);white-space:nowrap}
+.pt-map th.pt-dd{width:15px;min-width:13px;padding:6px 0;text-align:center;font-weight:500;color:inherit}
+.pt-map th.pt-r,.pt-map td.pt-r{text-align:right;padding:4px 8px;white-space:nowrap}
+.pt-map th.pt-nm,.pt-map td.pt-nm{position:sticky;left:0;background:var(--card,#fff);z-index:1;text-align:left;padding:4px 10px;min-width:150px;max-width:190px}
+.pt-map th.pt-nm{z-index:3}.pt-map td.pt-nm p{margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pt-map td.pt-nm small{opacity:.6;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.pt-map td{border-bottom:1px solid rgba(127,127,127,.12)}
+.pt-map td.pt-c{padding:2px 1px;width:15px}.pt-map td.pt-c i{display:block;height:20px;border-radius:3px}.pt-map td.pt-c:hover i{outline:2px solid currentColor;outline-offset:-1px}
+.pt-map td.pt-r small{opacity:.6}.pt-sort{cursor:pointer;user-select:none}
+.pt-pf{display:inline-block;border:1px solid var(--border,#d1d5db);border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700}
+.pt-up{color:#1f9d55}.pt-dn{color:#e5484d}.pt-mu{opacity:.55}
+.pt-nota{font-size:11.5px;opacity:.65;margin:8px 0 0;line-height:1.45}
 .pt-vazio{font-size:13px;opacity:.7;text-align:center;margin:8px 0 0}
 .pt-tab{margin-top:10px;font-size:12.5px}.pt-tab summary{cursor:pointer;opacity:.75}.pt-tw{overflow:auto;max-height:320px;margin-top:6px}
 .pt-tab table{border-collapse:collapse;width:100%}.pt-tab th,.pt-tab td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--border,#e5e7eb);white-space:nowrap}.pt-tab th:first-child,.pt-tab td:first-child{text-align:left}
