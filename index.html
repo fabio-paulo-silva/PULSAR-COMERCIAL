@@ -683,6 +683,13 @@ dialog .hd h3{font-size:18px}
 @keyframes piscaNovo{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.92)}}
 @media (prefers-reduced-motion:reduce){.planosel .novo{animation:none}}
 .direc .dtab td,.direc .dtab th{padding:9px 14px}.direc .dtab tfoot td{border-top:2px solid var(--border);background:var(--muted)}.direc h2 svg{width:18px;height:18px;vertical-align:-3px;margin-right:4px}
+/* Acompanhamento Regional */
+.rsel{margin:4px 0 14px} .rcard{margin-bottom:16px} .rcard .card-hd h2{font-size:17px}
+.treg{width:100%;border-collapse:collapse} .treg th,.treg td{padding:9px 7px;font-size:12.5px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
+.treg th{background:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted-fg);white-space:normal;line-height:1.2}
+.treg th.l,.treg td.l{text-align:left} .treg tr.rtot td{background:var(--muted);font-weight:800;border-top:2px solid var(--border)}
+.treg td.sm.ok{background:oklch(0.76 0.19 152 / .16);color:var(--success-ink)} .treg td.sm.wn{background:oklch(0.78 0.16 70 / .2);color:var(--warning-ink)} .treg td.sm.bd{background:oklch(0.58 0.21 22 / .14);color:var(--destructive)}
+.rtop{border:2px solid oklch(0.76 0.19 152 / .45)}
 </style>
 
 <header class="hero">
@@ -705,6 +712,7 @@ dialog .hd h3{font-size:18px}
     <div class="hbtns">
       <button type="button" class="hbtn" data-tab="acoes" id="hbAcoes"><i data-lucide="clipboard-list"></i>Ações dos gestores</button>
       <button type="button" class="hbtn sec2" data-tab="uso" id="hbUso"><i data-lucide="activity"></i>Uso do painel</button>
+      <button type="button" class="hbtn sec2" data-tab="regional" id="hbReg"><i data-lucide="building-2"></i>Acompanhamento Regional</button>
     </div>
   </div></div>
 </header>
@@ -1296,7 +1304,7 @@ function render(){
  const TABS=[['hoje','Hoje · Lojas','zap'],['hojecons','Hoje · Consultor','user-check'],['consultores','Consultores','users'],['lojas','Lojas','store'],['entender','Entender','book-open']];
  $('tabs').innerHTML=TABS.map(([id,l,i])=>`<button class="tab ${S.tab===id?'on':''}" data-tab="${id}">${ic(i)}<span>${l}</span></button>`).join('');
  document.querySelectorAll('.hbtn').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
- ({hoje:vHoje,hojecons:vHojeCons,ranking:vRanking,entender:vEntender,lojas:vLojas,consultores:vCons,uso:vUso,acoes:vAcoes,metacons:vMetaCons})[S.tab](ls,cs,a);
+ ({hoje:vHoje,hojecons:vHojeCons,ranking:vRanking,entender:vEntender,lojas:vLojas,consultores:vCons,uso:vUso,acoes:vAcoes,metacons:vMetaCons,regional:vRegional})[S.tab](ls,cs,a);
  if(['hoje','lojas'].includes(S.tab))$('view').insertAdjacentHTML('beforeend',semMetaCard());
  icons();
  // registra o acesso (página do mês, aba e filtro); o uso.js não repete a mesma tela antes de 30 minutos
@@ -1314,7 +1322,7 @@ async function carregarUso(force){
 }
 const dataLocal=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 // Detalhe do uso: telas mais usadas e histórico dos últimos acessos (página, aba e filtro), com filtro por pessoa
-const ABAS_TXT={hoje:'Hoje',hojecons:'Hoje · Consultor',metacons:'Meta · Consultor',consultores:'Consultores',lojas:'Lojas',entender:'Entender',uso:'Uso',acoes:'Ações dos gestores',ranking:'Ranking'};
+const ABAS_TXT={hoje:'Hoje',hojecons:'Hoje · Consultor',metacons:'Meta · Consultor',consultores:'Consultores',lojas:'Lojas',entender:'Entender',uso:'Uso',acoes:'Ações dos gestores',regional:'Acompanhamento Regional',ranking:'Ranking'};
 function filtroTxt(a){
  const l=a.loja_id&&lojaById(a.loja_id);
  return l?`${l.nome}${a.aba==='lojas'&&!a.gvo?' (loja aberta)':''}`:a.gvo?`GVO ${a.gvo}`:a.praca?`Praça ${a.praca}`:a.regional?a.regional:'Todas as lojas';
@@ -1392,6 +1400,57 @@ function vUso(ls){
  </section>`;
 }
 // volta para a aba do painel do mês que estava aberta antes de Ações ou Uso
+/* ================= Acompanhamento Regional: Varejo, VD e total por praça, QDB à parte e total da regional =================
+   Fonte: o mesmo arquivo do Acompanhamento Diário (data/dia_AAAA-MM.json): meta oficial do dia por loja/ER, realizado e o mesmo dia de 2025.
+   Realizado e 2025 até ontem (dias fechados) · Deveria estar = meta acumulada até ontem ÷ meta do mês · Tend. fech. = realizado ÷ meta até ontem
+   GAP = realizado − meta até ontem · GAP dia = GAP × meta de hoje ÷ meta que falta (distribuído pelo peso de cada dia) · Mín. fixo/dia = falta ÷ dias com meta que faltam. */
+let REGSEL=null;
+function vRegional(){
+ carregarDia();const k=`${ANO}-${String(MES+1).padStart(2,'0')}`;
+ if(!DIAJ||DIAJ.mes!==k){$('view').innerHTML=`<section class="sec">${voltarHTML()}<p class="mf">${DIAJ_K===k?'Carregando o Acompanhamento Diário…':'Sem dados diários para este mês.'}</p></section>`;return}
+ const hoje=`${k}-${String(Math.min(TODAY,DAYS+1)).padStart(2,'0')}`,mesFech=TODAY>DAYS;
+ const nomeP=pr=>String(pr||'').replace(/-\d$/,'')==='SÃO LUÍS'?'São Luís':String(pr||'').toLowerCase().replace(/(^|[\s-])\S/g,m=>m.toUpperCase());
+ const novo=()=>({meta:0,real:0,aa:0,ate:0,mh:0,rest:0,dias:new Set()});
+ const add=(o,l)=>{const m=+l.meta||0;o.meta+=m;if(l.dia<hoje){o.real+=+l.real||0;o.aa+=+l.aa||0;o.ate+=m}else{o.rest+=m;if(m>0)o.dias.add(l.dia);if(l.dia===hoje)o.mh+=m}};
+ const junta=xs=>{const o=novo();xs.forEach(x=>{['meta','real','aa','ate','mh','rest'].forEach(q=>o[q]+=x[q]);x.dias.forEach(d=>o.dias.add(d))});return o};
+ const regs=[...new Set([...DIAJ.varejo.lojas,...DIAJ.vd.lojas].map(l=>l.regional).filter(r=>r&&r!=='—'))].sort();
+ if(!REGSEL||!(REGSEL==='REDE'||regs.includes(REGSEL)))REGSEL=S.reg&&regs.includes(S.reg)?S.reg:regs[0];
+ const qdb=l=>/^qdb/i.test(l.nome||'');
+ // blocos: por praça (Varejo sem QDB, VD, TT canais) · QDB à parte · total da regional (ou, na rede, uma linha por regional)
+ const G={},Q=novo(),RG={};
+ const naReg=l=>REGSEL==='REDE'||l.regional===REGSEL;
+ [['varejo',DIAJ.varejo.lojas],['vd',DIAJ.vd.lojas]].forEach(([c,ls])=>ls.forEach(l=>{if(!naReg(l))return;
+  const pr=String(l.praca||'—').replace(/-\d$/,'')==='OCE'?l.praca:l.praca||'—';
+  const rg=RG[l.regional]=RG[l.regional]||{varejo:novo(),vd:novo()};add(rg[c],l);
+  if(c==='varejo'&&qdb(l)){add(Q,l);return}
+  const g=G[pr]=G[pr]||{varejo:novo(),vd:novo()};add(g[c],l)}));
+ const ind=o=>{const falta=o.meta-o.real,gap=o.real-o.ate,nd=o.dias.size;
+  return{...o,p:o.meta?o.real/o.meta:0,falta,cr:o.aa?o.real/o.aa-1:null,dev:o.meta?o.ate/o.meta:0,tend:o.ate?o.real/o.ate:null,gap,gd:o.rest>0?gap*o.mh/o.rest:0,min:nd?Math.max(0,falta)/nd:0,nd}};
+ const sem=v=>v==null?'':v>=1?'ok':v>=.95?'wn':'bd';
+ const lin=(nome,o,tot)=>{const x=ind(o),s=sem(x.tend);return `<tr class="${tot?'rtot':''}"><td class="l">${tot?`<b>${esc(nome)}</b>`:esc(nome)}</td>
+  <td>${brl(x.meta)}</td><td><b>${brl(x.real)}</b></td><td class="sm ${s}">${pct(x.p,1)}</td><td>${brl(Math.max(0,x.falta))}</td>
+  <td>${x.aa?brl(x.aa):'—'}</td><td class="${x.cr==null?'':x.cr<0?'c-bad':'c-ok'}">${x.cr==null?'—':pct(x.cr,0,true)}</td>
+  <td>${mesFech?'—':brl(x.mh)}</td><td>${pct(x.dev,1)}</td><td class="sm ${s}"><b>${x.tend==null?'—':pct(x.tend,1)}</b></td>
+  <td class="${x.gap>=0?'c-ok':'c-bad'}"><b>${x.gap>=0?'':'−'}${brl(Math.abs(x.gap))}</b></td><td class="${x.gd>=0?'c-ok':'c-bad'}">${mesFech?'—':(x.gd>=0?'':'−')+brl(Math.abs(x.gd))}</td>
+  <td>${mesFech||!x.nd?'—':brl(x.min)}</td></tr>`};
+ const head=t1=>`<thead><tr><th class="l">${t1}</th><th>Meta</th><th>Realizado</th><th>%</th><th>Falta</th><th>Fat. ${ANO-1}</th><th>Cresc.</th><th>Meta dia</th><th>Deveria estar</th><th>Tend. fech.</th><th>GAP / superávit</th><th>GAP dia</th><th>Mín. fixo/dia</th></tr></thead>`;
+ const tab=(t1,rows)=>`<div class="tw"><table class="treg">${head(t1)}<tbody>${rows}</tbody></table></div>`;
+ const blocos=Object.keys(G).sort((a,b)=>a.localeCompare(b,'pt-BR')).map(pr=>{const g=G[pr],n=nomeP(pr);
+  return `<div class="card rcard"><div class="card-hd"><div><h2>${esc(n)}</h2></div></div>${tab('Canal',lin('Varejo '+n,g.varejo)+lin('VD '+n,g.vd)+lin('TT canais',junta([g.varejo,g.vd]),true))}</div>`}).join('');
+ const regRows=REGSEL==='REDE'?Object.keys(RG).sort().map(r=>lin(r.replace('REGIONAL','Regional'),junta([RG[r].varejo,RG[r].vd]))).join('')+lin('Rede',junta(Object.values(RG).flatMap(x=>[x.varejo,x.vd])),true)
+  :lin(REGSEL.replace('REGIONAL','Regional')+' · Varejo',junta(Object.values(RG).map(x=>x.varejo)))+lin(REGSEL.replace('REGIONAL','Regional')+' · VD',junta(Object.values(RG).map(x=>x.vd)))+lin(REGSEL.replace('REGIONAL','Regional'),junta(Object.values(RG).flatMap(x=>[x.varejo,x.vd])),true);
+ const ont=new Date(ANO,MES,Math.min(TODAY,DAYS+1)-1);
+ $('view').innerHTML=`<section class="sec">${voltarHTML()}
+  <div class="plan-hd"><div><h2>Acompanhamento Regional</h2><p>Varejo e VD por praça · realizado e ${ANO-1} até ${mesFech?'o fim do mês':dd(ont.getDate())} · meta oficial do Acompanhamento Diário${mesFech?'':' · meta dia = meta de hoje, '+dd(Math.min(TODAY,DAYS))}</p></div></div>
+  <div class="lseg rsel">${[...regs,'REDE'].map(r=>`<button class="${REGSEL===r?'on':''}" data-regsel="${esc(r)}">${r==='REDE'?'Rede':esc(r.replace('REGIONAL','Regional'))}</button>`).join('')}</div>
+  <div class="card rcard rtop"><div class="card-hd"><div><h2>${REGSEL==='REDE'?'Rede · por regional':esc(REGSEL.replace('REGIONAL','Regional'))}</h2></div><span class="icchip t-accent">${ic('building-2')}</span></div>${tab(REGSEL==='REDE'?'Regional':'Regional',regRows)}</div>
+  ${REGSEL==='REDE'?'':blocos}
+  ${REGSEL!=='REDE'&&Q.meta?`<div class="card rcard"><div class="card-hd"><div><h2>QDB</h2><p>Lojas QDB (fora do Varejo da praça)</p></div></div>${tab('Canal',lin('Varejo QDB',Q))}</div>`:''}
+  <p class="mf">Deveria estar = meta acumulada até ontem ÷ meta do mês · Tend. fech. = realizado ÷ meta até ontem (100% = no ritmo para bater o mês; verde 100%+, amarelo 95–99%, vermelho abaixo) · GAP = realizado − meta até ontem · GAP dia = GAP distribuído pelos dias que faltam pelo peso da meta de cada dia · Mín. fixo/dia = falta ÷ ${''}dias com meta que faltam (igual todo dia) · Cresc. = realizado ÷ mesmo período de ${ANO-1}. Meta do VD com o piso do direcional (igual ao Acompanhamento Diário); HUBs fora.</p>
+ </section>`;
+ document.querySelectorAll('[data-regsel]').forEach(b=>b.addEventListener("click",()=>{REGSEL=b.dataset.regsel;render()}));
+ // se o diário ainda não estava carregado, carregarDia() chama render() quando chegar
+}
 const voltarHTML=()=>`<div><button type="button" class="btn voltar" data-tab="${S.voltar||'hoje'}">${ic('arrow-left')}Voltar ao painel do mês</button></div>`;
 /* ================= Ações dos gestores: quem registrou o quê, em quais lojas e com que resultado ================= */
 function vAcoes(ls){
@@ -2523,7 +2582,7 @@ document.addEventListener('click',e=>{
  if(d.creg){const c=consById(d.creg),p=perfil(c),P=PERFIS[p.k];abrir(null,c.loja,c.id);$('dTipo').value=P.acao;$('dCtx').innerHTML=`<b>Perfil:</b> ${P.n} · ${esc(c.nome)} · ${esc(lojaById(c.loja).nome)}`;return}
  if(d.acsel){S.acSel=+d.acsel;S.chart='dia';render();return}
  if(d.drill!=null){S.loja=d.drill;S.foco=S.loja||null;fillFiltros();lembrarFiltro();render();$('view').scrollIntoView({behavior:'smooth',block:'start'});return}
- if(d.tab){if(['acoes','uso'].includes(d.tab)&&!['acoes','uso'].includes(S.tab))S.voltar=S.tab;S.tab=d.tab;render();if(t.classList.contains('hbtn')||t.classList.contains('voltar'))$('view').scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(d.tab){if(['acoes','uso','regional'].includes(d.tab)&&!['acoes','uso','regional'].includes(S.tab))S.voltar=S.tab;S.tab=d.tab;render();if(t.classList.contains('hbtn')||t.classList.contains('voltar'))$('view').scrollIntoView({behavior:'smooth',block:'start'});return}
  if(d.reg!=null){const t=FIRED[+d.reg];abrir(t);const x=alav(t.g);if(x&&TIPOS[x.tipo])$('dTipo').value=x.tipo;return}
  if(d.novo){abrir(null,d.novo);return}
  if(d.del){removerAcao(+d.del);render();return}
