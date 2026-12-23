@@ -274,18 +274,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 .gauge .gde{margin-top:14px;font-size:13px;color:var(--muted-fg);font-weight:600}
 .gauge .gde b{color:var(--foreground)}
 .bns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.kpi.bn.side{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px;padding:16px 18px;container-type:inline-size;min-width:0}
-.kpi.bn.side>div:first-child{text-align:left;align-self:center}
-.kpi.bn.side .val{font-size:clamp(20px,7.2cqi,30px);white-space:nowrap}
-.kpi.bn.side .cres{font-size:clamp(11px,3cqi,13px)}
-.kpi.bn.side .sdl{align-self:center}
 
-.sdl{display:grid;grid-template-columns:auto auto;column-gap:7px;row-gap:3px;align-items:baseline;font-size:clamp(11px,3.1cqi,12.5px);white-space:nowrap}
-.sdl.c3{grid-template-columns:auto auto auto}
-.sdl p{display:contents}
-.sdl span{text-align:right}.sdl b{text-align:right}
-.sdl span{color:var(--muted-fg);font-weight:600}.sdl b{font-variant-numeric:tabular-nums;font-weight:800;color:var(--foreground)}
-.sdl em{font-style:normal;font-weight:800;min-width:30px;text-align:right}.sdl p.c-ok em{color:var(--success-ink)}.sdl p.c-bad em{color:var(--destructive)}.sdl p.c-ok b{color:var(--success-ink)}.sdl p.c-bad b{color:var(--destructive)}
 .kpi.bn{justify-content:center;gap:10px;padding:22px 24px}
 .kpi.bn .val{font-size:clamp(24px,2.8vw,36px)}
 .kpi.bn .val.gap.up{color:var(--success-ink)} .kpi.bn .val.gap.dn{color:var(--destructive)}
@@ -587,31 +576,6 @@ function fillFiltros(){
  $('fCons').innerHTML='<option value="">Todos</option>'+cs.map(([i,t])=>`<option value="${esc(i)}" ${i===S.cons?'selected':''}>${esc(t)}</option>`).join('');
 }
 
-// Meta de boletos/pedidos e de boleto/pedido médio do dia (alcançáveis): base = o que o filtro fez nos últimos 6 dias
-// equivalentes (domingo compara com domingos; demais dias sem domingo); o crescimento que a meta (com GAP) pede é
-// dividido igualmente entre as duas alavancas (raiz do fator), cada uma com teto no melhor dia equivalente do mês.
-function metasQtdTicket(ls,a){
- const c=S.canal==='vddet'?'vd':S.canal==='cons'?'varejo':S.canal;
- if(!['varejo','vd'].includes(c)||S.visao==='mes'||!umDia()||!(a.meta>0))return null;
- const dom=x=>new Date(x+'T12:00').getDay()===0,eDom=dom(S.dia),g={};
- B[c].lojas.forEach(l=>{if(l.dia>=S.dia||!passa(l)||dom(l.dia)!==eDom)return;const x=g[l.dia]=g[l.dia]||{q:0,r:0,dia:l.dia};x.q+=l.bol||0;x.r+=l.real||0});
- const ds=Object.values(g).filter(x=>x.q>0).sort((p,q)=>p.dia<q.dia?1:-1);
- if(!ds.length)return null;
- const ult=ds.slice(0,6),tB=sum(ult.map(x=>x.r))/sum(ult.map(x=>x.q));
- // VD: cada ativação é 1 pedido a mais. Base = pedidos de recompra (pedidos do dia − ativações do dia) + ativações planejadas hoje.
- // Dia sem dado de ativação (antes do ciclo) usa a proporção ativações/pedidos dos dias conhecidos.
- let qB=sum(ult.map(x=>x.q))/ult.length,rec=null,av=null;
- if(c==='vd'&&VDA){const ps=psVDA(),aD=ult.map(x=>ativNoDia(x.dia,ps)),kn=ult.filter((x,i)=>aD[i]!=null),pr=sum(kn.map(x=>x.q))?sum(aD.filter(v=>v!=null))/sum(kn.map(x=>x.q)):0;
-  rec=sum(ult.map((x,i)=>Math.max(0,x.q-(aD[i]!=null?aD[i]:x.q*pr))))/ult.length;const A=ativacoesDia(ls);av=A?A.meta:0;qB=rec+av}
- const qT=Math.max(qB,...ds.map(x=>x.q)),tT=Math.max(tB,...ds.map(x=>x.r/x.q)),M=a.meta;
- let q=qB,tk=tB;const F=M/(qB*tB);
- if(F<=1)tk=M/qB;else{q=Math.min(qT,qB*Math.sqrt(F));tk=Math.min(tT,M/q);if(q*tk<M)q=Math.min(qT,M/tk)}
- const rows=ls.filter(l=>l.canal===c),qR=sum(rows.map(l=>l.bol||0)),rR=sum(rows.map(l=>l.real||0));
- const fr=sum(rows.map(l=>l.esp||0))/(sum(rows.map(l=>l.meta||0))||1);
- return{c,q,tk,qR,tkR:qR?rR/qR:0,qEsp:q*fr,fr,falta:Math.max(0,M-q*tk),n:ult.length,rec,av};
-}
-// Ativações do dia (VD): meta = quanto ativar no dia para ficar no ritmo da meta de atividade (mesma conta do Plano VD,
-// por PDV x papel: meta do papel x curva do dia - ativos até a véspera); realizado = revendedores da base com 1º pedido no dia.
 let VDA=null;
 function carregarVDA(){return fetch('data/vd.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.pdvs){VDA=j;if(B)render()}}).catch(()=>{})}
 function psVDA(){
@@ -622,20 +586,6 @@ function psVDA(){
 function ativNoDia(dia,ps){
  const d=Math.round((new Date(dia+'T12:00')-new Date(VDA.inicio+'T12:00'))/864e5)+1;if(d<1||d>=VDA.H)return null;
  return sum(ps.map(x=>sum(Object.values(x.novos||{}).map(nv=>nv[d-1]||0))));
-}
-function ativacoesDia(ls){
- if(!VDA||!['vd','vddet'].includes(S.canal)||S.visao==='mes'||!umDia())return null;
- const ini=new Date(VDA.inicio+'T12:00'),d=Math.round((new Date(S.dia+'T12:00')-ini)/864e5)+1;
- if(d<1||d>VDA.nDias||d>VDA.H)return null;
- // PDV com meta no diário segue o filtro do diário; PDV sem meta diária (ex.: ER nova) segue pelos dados do Plano VD
- const ps=psVDA();
- if(!ps.length)return null;
- let meta=0,real=0;
- ps.forEach(x=>VDA.papeis.forEach(q=>{const b=(x.base||{})[q]||0,nv=(x.novos||{})[q]||[];if(!b)return;
-  const ante=sum(nv.slice(0,d-1)),mq=VDA.metaPapel[q]*b*VDA.curvaPapel[q][d];
-  meta+=Math.max(0,Math.round(mq)-ante);real+=nv[d-1]||0}));
- const rows=ls.filter(l=>l.canal==='vd'),fr=d<VDA.H?1:sum(rows.map(l=>l.esp||0))/(sum(rows.map(l=>l.meta||0))||1);
- return{meta,real,esp:meta*fr,parcial:fr<.999};
 }
 function kpis(a,ls){
  const por=c=>{const x=agg(ls.filter(l=>l.canal===c)),nm=c==='vd'?'VD':'Varejo';return x.meta?`${nm} ${kbrl(x.realM)} de ${kbrl(x.meta)} (${pct(x.at)})`:x.real?`${nm} ${kbrl(x.real)} (sem meta, fora do %)`:''};
@@ -656,17 +606,11 @@ function kpis(a,ls){
   <div class="card gauge">${gauge}<div class="gtx"><p class="gpc">${a.meta>0?pct(a.at,1):'—'}</p><p class="glb">da meta</p></div>
    <p class="gde">deveria estar <b>${a.meta>0?pct(a.f):'—'}</b></p></div>
   <div class="bns">
-   ${(()=>{// VD: só os valores de realizado e meta (sem pedidos, pedido médio e ativações ao lado)
-    const m=S.canal==='varejo'||S.canal==='cons'?metasQtdTicket(ls,a):null,R=[],M=[];
-    if(m){const nq='Boletos',nt='Boleto médio',aq=m.qEsp?m.qR/m.qEsp:0,at=m.tk&&m.qR?m.tkR/m.tk:0;
-     R.push(`<p class="${aq>=1?'c-ok':'c-bad'}" title="${fx(m.qR)} de ${fx(m.qEsp)} esperados até agora"><span>${nq}</span><b>${fx(m.qR)}</b><em>${pct(aq,0)}</em></p>`);
-     R.push(m.qR?`<p class="${at>=1?'c-ok':'c-bad'}"><span>${nt}</span><b>${brl(m.tkR,0)}</b><em>${pct(at,0)}</em></p>`:`<p><span>${nt}</span><b>—</b><em></em></p>`);
-     M.push(`<p title="${m.rec!=null?`${fx(m.rec)} de recompra (média dos últimos dias, sem as ativações) + ${fx(m.av)} ativações do dia${m.q>m.rec+m.av+.5?' + crescimento para a meta':''}`:''}${m.falta>1?` · meta acima do melhor dia do mês em ${kbrl(m.falta)}`:''}"><span>${nq}</span><b>${fx(m.q)}</b></p>`,`<p><span>${nt}</span><b>${brl(m.tk,0)}</b></p>`)}
-    const side=(x,c='')=>x.length?`<div class="sdl ${c}">${x.join('')}</div>`:'';
+   ${(()=>{
     const real=kbrl(a.real)+(a.cres!=null?`<span class="cres ${a.cres>=0?'c-ok':'c-bad'}">${a.cres>=0?'+':'−'}${fx(Math.abs(a.cres)*100)}% vs ${(+S.dia.slice(0,4))-1}</span>`:'');
     const tm=(mes?'Meta do mês':umDia()?'Meta do dia':`Meta dos ${S.sel.size} dias`)+(S.gap&&!mes?' com GAP':'');
-    return `<div class="card kpi bn ${R.length?'side':''}"><div><p class="lbl">Realizado</p><p class="val">${real}</p></div>${side(R,'c3')}</div>
-     <div class="card kpi bn ${M.length?'side':''}"><div><p class="lbl">${tm}</p><p class="val">${a.meta>0?kbrl(a.meta):'sem meta'}</p></div>${side(M)}</div>`})()}
+    return `<div class="card kpi bn"><p class="lbl">Realizado</p><p class="val">${real}</p></div>
+     <div class="card kpi bn"><p class="lbl">${tm}</p><p class="val">${a.meta>0?kbrl(a.meta):'sem meta'}</p></div>`})()}
    ${big('GAP',a.meta>0?`${g>=0?'+':'−'}${kbrl(Math.abs(g))}`:'—',a.meta>0?`gap ${g>=0?'up':'dn'}`:'')}
    ${big(mes?'Projeção do mês':umDia()?'Projeção de fechamento':'Projeção dos dias',a.proj==null?'—':kbrl(a.proj),a.proj==null||!(a.meta>0)?'':'c-'+tom(a.projM/a.meta))}
   </div>`;
