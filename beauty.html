@@ -362,6 +362,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 #painelSL th,#painelSL td{padding:10px 12px;text-align:right;border-top:1px solid var(--border);white-space:nowrap}
 #painelSL th{font-size:12px;color:var(--muted-fg);border-top:0}
 #painelSL th:first-child,#painelSL td:first-child{text-align:left}
+#painelSL tr.tt td{font-weight:800;border-top:2px solid var(--border)} #painelSL td .cv{justify-content:flex-end}
 #painelSL tr.on td{background:color-mix(in oklab,var(--primary) 10%,transparent);font-weight:700}
 </style>
 </head>
@@ -457,6 +458,20 @@ function derivarSL(j){
  const lojas=SL==='desafio'?ls.map(l=>{const m=m0(l)*SLK;return{...l,_m0:m,meta:m}}):ls;
  return{...j,dias:j.dias.filter(slNoPer),_hist:j.vd.lojas,consultores:null,varejo:{...j.varejo,ate:{},lojas:[],semMeta:[]},vd:{...j.vd,lojas,semMeta:[]},hub:{...j.hub,ate:{},lojas:[],semMeta:[]}};
 }
+// Dia a dia do período: meta diarizada, meta com GAP (nos dias que ainda não chegaram, o GAP até ontem dividido pelo peso da meta), realizado e acumulado
+function diarioSL(per,rows,k){
+ const ult=BASE.vd.ate?Object.keys(BASE.vd.ate).sort().pop()||'':'',g={},cg={};rows.forEach(l=>{(g[l.id]=g[l.id]||[]).push(l)});
+ Object.values(g).forEach(x=>{x=[...x].sort((a,b)=>a.dia<b.dia?-1:1);const mg=metaComGap(x.map(l=>[l.dia,m0(l)*k,l.real]));
+  const ant=x.filter(l=>l.dia<ult),gap=Math.max(0,sum(ant.map(l=>m0(l)*k-l.real))),resto=sum(x.filter(l=>l.dia>=ult).map(l=>m0(l)*k)),f=resto>0?1+gap/resto:1;
+  x.forEach(l=>{cg[l.dia]=(cg[l.dia]||0)+(l.dia<=ult?mg[l.dia]:m0(l)*k*f)})});
+ const SEM=['dom','seg','ter','qua','qui','sex','sáb'];let ma=0,ra=0,h='';
+ for(let i=+SLC.ini.slice(8);i<=+SLC.fim.slice(8);i++){
+  const d=SLC.mes+'-'+String(i).padStart(2,'0'),ls=per.filter(l=>l.dia===d),m=sum(ls.map(m0))*k,re=sum(ls.map(l=>l.real)),tem=d<=ult;ma+=m;ra+=re;
+  h+=`<tr class="${d===S.dia?'on':''}"><td>${d.slice(8)}/${d.slice(5,7)} <span class="mf">${SEM[new Date(d+'T12:00').getDay()]}</span></td><td>${m>0?brl(m):'sem meta'}</td><td>${m>0?brl(cg[d]||0):'—'}</td><td>${tem?brl(re):'—'}</td><td>${tem&&m>0?atCel(re,m):'—'}</td><td>${tem&&m>0?gapCel(re-m):'—'}</td><td>${brl(ma)}</td><td>${tem?brl(ra):'—'}</td><td>${tem&&ma>0?pct(ra/ma,1):'—'}</td></tr>`}
+ return `<h3 style="font-size:16px;margin:18px 0 0">Dia a dia · ${SL==='desafio'?'Desafio':'Meta normal'}</h3>
+  <div class="tw"><table><thead><tr><th>Dia</th><th>Meta do dia</th><th>Meta com GAP</th><th>Realizado</th><th>% da meta</th><th>GAP do dia</th><th>Meta acum.</th><th>Realizado acum.</th><th>% acum.</th></tr></thead><tbody>${h}
+  <tr class="tt"><td>Total</td><td>${brl(ma)}</td><td>—</td><td>${brl(ra)}</td><td>${ma?atCel(ra,ma):'—'}</td><td>${gapCel(ra-ma)}</td><td>${brl(ma)}</td><td>${brl(ra)}</td><td>${ma?pct(ra/ma,1):'—'}</td></tr></tbody></table></div>`;
+}
 function painelSL(){
  const el=$('painelSL');el.hidden=!SL;if(!SL)return;
  const ls=BASE.vd.lojas.filter(l=>l.praca===SLC.praca&&(!S.gvo||l.gvo===S.gvo)&&(!S.loja||l.id===S.loja)),per=ls.filter(l=>slNoPer(l.dia));
@@ -468,7 +483,7 @@ function painelSL(){
  const dd=S.dia.slice(8)+'/'+S.dia.slice(5,7);
  el.innerHTML=`<div class="slh"><div><h2 style="font-size:20px">Desafio São Luís · VD · 24 a 31/12</h2><p class="mf">Meta do desafio dividida por ER e dia pelo peso da meta normal. Os quadros abaixo seguem a meta escolhida.</p></div>
   <div class="slb"><div class="seg" role="group"><button type="button" data-sl="desafio" class="${SL==='desafio'?'on':''}">Desafio</button><button type="button" data-sl="normal" class="${SL==='normal'?'on':''}">Meta normal</button></div><button class="btn" type="button" data-sl="">${ic('x')}Sair do desafio</button></div></div>
-  <div class="tw"><table><thead><tr><th>Meta</th><th>Meta 24 a 31/12</th><th>Realizado</th><th>% Ating.</th><th>Falta</th><th>Meta ${dd}${gap?' com GAP':''}</th><th>Realizado ${dd}</th><th>% do dia</th></tr></thead><tbody>${lin('desafio','Desafio',SLK,per)}${lin('normal','Normal',1,ls)}</tbody></table></div>`;
+  <div class="tw"><table><thead><tr><th>Meta</th><th>Meta 24 a 31/12</th><th>Realizado</th><th>% Ating.</th><th>Falta</th><th>Meta ${dd}${gap?' com GAP':''}</th><th>Realizado ${dd}</th><th>% do dia</th></tr></thead><tbody>${lin('desafio','Desafio',SLK,per)}${lin('normal','Normal',1,ls)}</tbody></table></div>`+(SL==='desafio'?diarioSL(per,per,SLK):diarioSL(per,ls,1));
 }
 function camposSL(){
  for(const id of ['fMes','fMeta','fReg','fPraca','fGcv'])$(id).closest('.fld').hidden=!!SL;
