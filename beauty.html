@@ -355,13 +355,21 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 .treg tr.rtot td{background:color-mix(in oklab,var(--primary) 10%,transparent);font-weight:900;font-size:13.5px;padding-left:5px;padding-right:5px;border-top:2px solid color-mix(in oklab,var(--primary) 50%,transparent);border-bottom:0}
 .treg td.sm{font-weight:800} .treg td.sm.ok{background:color-mix(in oklab,var(--primary) 16%,transparent);color:var(--success-ink)} .treg td.sm.wn{background:color-mix(in oklab,var(--warning) 20%,transparent);color:var(--warning-ink)} .treg td.sm.bd{background:color-mix(in oklab,var(--destructive) 14%,transparent);color:var(--destructive)}
 .treg .rok{color:var(--success-ink)} .treg .rbad{color:var(--destructive)} .rtop{border:2px solid color-mix(in oklab,var(--primary) 45%,transparent)}
+/* Desafio São Luís (tela escondida) */
+#painelSL .slh{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+#painelSL .slb{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#painelSL table{width:100%;border-collapse:collapse;min-width:640px}
+#painelSL th,#painelSL td{padding:10px 12px;text-align:right;border-top:1px solid var(--border);white-space:nowrap}
+#painelSL th{font-size:12px;color:var(--muted-fg);border-top:0}
+#painelSL th:first-child,#painelSL td:first-child{text-align:left}
+#painelSL tr.on td{background:color-mix(in oklab,var(--primary) 10%,transparent);font-weight:700}
 </style>
 </head>
 <body>
 <header class="hero">
   <div class="blob1"></div><div class="blob2"></div>
   <div class="wrap"><div class="in">
-    <div><h1 class="bwlogo" aria-label="Acompanhamento Diário"><span class="b1">Acompanhamento</span><span class="b2">DIÁRIO</span><span class="b3"></span></h1>
+    <div><h1 class="bwlogo" aria-label="Acompanhamento Diário"><span class="b1">Acompanhamento</span><span class="b2" id="bSL">DIÁRIO</span><span class="b3"></span></h1>
       <p class="bwsub">Varejo · VD · Total canais</p></div>
     <div class="chips">
       <div class="glass atual"><i data-lucide="refresh-cw"></i><span id="hData">Carregando…</span></div>
@@ -386,6 +394,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
     <div class="fld" id="consBox" hidden><label for="fCons">Consultor</label><select id="fCons"></select></div>
     <button class="btn" type="button" id="fLimpar"><i data-lucide="rotate-ccw"></i>Limpar</button>
   </section>
+  <section class="card pad" id="painelSL" hidden></section>
   <nav class="tabs" id="tabs"></nav>
   <div id="aviso"></div>
   <div class="kpitop"><a class="pulsebtn" href="index.html" title="Abrir o Painel do mês com o plano de hoje"><span class="dot"></span><i data-lucide="clipboard-list"></i>Plano do dia<span class="novo">Novidade</span></a></div>
@@ -436,7 +445,48 @@ const VISOES=[['regional','Regional'],['praca','Praça'],['gcv','Gerente de cana
 // Nível da meta: 0 = oficial, 1 = Desafio (+5%), 2 = Pódio IAF (+6,3%). ?meta=desafio ou ?meta=podio abre direto.
 const NIVEIS_META=[{f:1,t:''},{f:1.05,t:'Meta Desafio · +5%',a:'desafio'},{f:1.063,t:'Meta Pódio IAF · +6,3%',a:'pódio IAF'},{f:1.10,t:'Super Meta · +10%',a:'super meta'}],KEY_DESAFIO='pulsar-meta-desafio';
 let NIVEL_META=(()=>{const q=new URLSearchParams(location.search).get('meta');if(q)return q==='super'?3:q==='podio'?2:q==='desafio'?1:0;try{const v=localStorage.getItem(KEY_DESAFIO);return v==='3'?3:v==='2'?2:v==='1'?1:0}catch(e){return 0}})();
-const fatorMeta=()=>NIVEIS_META[NIVEL_META].f;
+const fatorMeta=()=>SL?1:NIVEIS_META[NIVEL_META].f;
+// Desafio São Luís (tela escondida: 3 cliques em "DIÁRIO" no título): só o VD da praça, de 24 a 31/12.
+// Meta do desafio = total do período dividido por ER e dia pelo peso da meta normal; realizado é o mesmo do painel.
+const SLC={praca:'SÃO LUÍS',mes:'2026-12',ini:'2026-12-24',fim:'2026-12-31',meta:4000000};
+let SL='',BASE=null,SLV=null,SLK=1;   // SL: '' (desligado), 'desafio' ou 'normal'
+const slNoPer=d=>d>=SLC.ini&&d<=SLC.fim;
+const m0=l=>l._m0==null?l.meta:l._m0;
+function derivarSL(j){
+ const ls=j.vd.lojas.filter(l=>l.praca===SLC.praca&&slNoPer(l.dia)),tn=sum(ls.map(m0));SLK=tn?SLC.meta/tn:1;
+ const lojas=SL==='desafio'?ls.map(l=>{const m=m0(l)*SLK;return{...l,_m0:m,meta:m}}):ls;
+ return{...j,dias:j.dias.filter(slNoPer),_hist:j.vd.lojas,consultores:null,varejo:{...j.varejo,ate:{},lojas:[],semMeta:[]},vd:{...j.vd,lojas,semMeta:[]},hub:{...j.hub,ate:{},lojas:[],semMeta:[]}};
+}
+function painelSL(){
+ const el=$('painelSL');el.hidden=!SL;if(!SL)return;
+ const ls=BASE.vd.lojas.filter(l=>l.praca===SLC.praca&&(!S.gvo||l.gvo===S.gvo)&&(!S.loja||l.id===S.loja)),per=ls.filter(l=>slNoPer(l.dia));
+ const real=sum(per.map(l=>l.real)),rD=sum(per.filter(l=>l.dia===S.dia).map(l=>l.real)),gap=S.gap;
+ const metaDia=(rows,k)=>{const g={};rows.forEach(l=>{(g[l.id]=g[l.id]||[]).push(l)});
+  return sum(Object.values(g).map(x=>{x=[...x].sort((a,b)=>a.dia<b.dia?-1:1);const h=x.find(l=>l.dia===S.dia);return !h?0:gap?metaComGap(x.map(l=>[l.dia,m0(l)*k,l.real]))[S.dia]:m0(h)*k}))};
+ const lin=(id,nome,k,rows)=>{const m=sum(per.map(m0))*k,d=metaDia(rows,k),f=m-real;
+  return `<tr class="${SL===id?'on':''}"><td>${nome}</td><td>${brl(m)}</td><td>${brl(real)}</td><td>${m?pct(real/m,1):'—'}</td><td>${f>0?brl(f):'meta batida'}</td><td>${brl(d)}</td><td>${brl(rD)}</td><td>${d?pct(rD/d,1):'—'}</td></tr>`};
+ const dd=S.dia.slice(8)+'/'+S.dia.slice(5,7);
+ el.innerHTML=`<div class="slh"><div><h2 style="font-size:20px">Desafio São Luís · VD · 24 a 31/12</h2><p class="mf">Meta do desafio dividida por ER e dia pelo peso da meta normal. Os quadros abaixo seguem a meta escolhida.</p></div>
+  <div class="slb"><div class="seg" role="group"><button type="button" data-sl="desafio" class="${SL==='desafio'?'on':''}">Desafio</button><button type="button" data-sl="normal" class="${SL==='normal'?'on':''}">Meta normal</button></div><button class="btn" type="button" data-sl="">${ic('x')}Sair do desafio</button></div></div>
+  <div class="tw"><table><thead><tr><th>Meta</th><th>Meta 24 a 31/12</th><th>Realizado</th><th>% Ating.</th><th>Falta</th><th>Meta ${dd}${gap?' com GAP':''}</th><th>Realizado ${dd}</th><th>% do dia</th></tr></thead><tbody>${lin('desafio','Desafio',SLK,per)}${lin('normal','Normal',1,ls)}</tbody></table></div>`;
+}
+function camposSL(){
+ for(const id of ['fMes','fMeta','fReg','fPraca','fGcv'])$(id).closest('.fld').hidden=!!SL;
+ document.querySelector('.kpitop').hidden=!!SL;document.querySelector('[data-visao="mes"]').textContent=SL?'Período':'Mês';
+}
+function trocarSL(v){
+ const entra=v&&!SL,sai=!v&&SL;
+ const ir=j=>{
+  if(entra)SLV={canal:S.canal,reg:S.reg,praca:S.praca,gcv:S.gcv,gvo:S.gvo,loja:S.loja,cons:S.cons,gap:S.gap,visao:S.visao};
+  SL=v;
+  if(entra){S.reg=S.praca=S.gcv=S.gvo=S.loja=S.cons='';S.canal='vd';S.visao='dia'}
+  if(sai&&SLV){Object.assign(S,SLV);SLV=null}
+  usar(j,!entra&&!sai)};
+ if(entra&&(!BASE||BASE.mes!==SLC.mes))carregar(SLC.mes).then(ir).catch(()=>{$('aviso').innerHTML='<div class="aviso">Não foi possível abrir o desafio.</div>'});
+ else ir(BASE);
+}
+{let n=0,t0=0;$('bSL').addEventListener('click',e=>{const a=e.timeStamp;n=a-t0<700?n+1:1;t0=a;if(n===3){n=0;if(B&&!SL)trocarSL('desafio')}})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sl]');if(b&&b.dataset.sl!==SL)trocarSL(b.dataset.sl)});
 // GAP de um PDV no dia d = meta acumulada até a véspera − realizado até a véspera (só quando falta venda);
 // distribuído do dia d até o fim do mês pelo peso ajustado (meta do dia ÷ meta dos dias que faltam).
 // meta com GAP do dia d = meta do dia + GAP × meta do dia ÷ meta dos dias de d até o fim do mês.
@@ -445,10 +495,11 @@ function metaComGap(serie){   // serie: [[dia, meta, real], ...] de um PDV no m�
  for(const [d,m,r] of serie){const gap=Math.max(0,mAc-rAc);out[d]=m>0&&resto>0?m+gap*m/resto:m;mAc+=m;rAc+=r;resto-=m}
  return out;
 }
-function aplicarDesafio(){const f=fatorMeta();for(const c of ['varejo','vd','hub'])B[c].lojas.forEach(l=>{if(l._m0==null)l._m0=l.meta;l.meta=l._m0*f;l.mb=l.meta});
- if(S.gap&&S.visao!=='mes')for(const c of ['varejo','vd']){const g={};B[c].lojas.forEach(l=>{(g[l.id]=g[l.id]||[]).push(l)});
+function aplicarDesafio(){const f=fatorMeta(),base=c=>c==='vd'&&SL==='normal'?B._hist:B[c].lojas;   // meta normal: GAP do mês inteiro, igual ao painel
+ for(const c of ['varejo','vd','hub'])base(c).forEach(l=>{if(l._m0==null)l._m0=l.meta;l.meta=l._m0*f;l.mb=l.meta});
+ if(S.gap&&S.visao!=='mes')for(const c of ['varejo','vd']){const g={};base(c).forEach(l=>{(g[l.id]=g[l.id]||[]).push(l)});
   for(const ls of Object.values(g)){ls.sort((a,b)=>a.dia<b.dia?-1:1);const mg=metaComGap(ls.map(l=>[l.dia,l.meta,l.real]));ls.forEach(l=>{l.meta=mg[l.dia]})}}
- document.querySelectorAll('[data-gap]').forEach(b=>b.classList.toggle('on',(b.dataset.gap==='1')===S.gap));$('gapBox').hidden=S.visao==='mes';$('hDesafio').hidden=!NIVEL_META;$('hDesafioTxt').textContent=NIVEIS_META[NIVEL_META].t;$('fMeta').value=String(NIVEL_META)}
+ document.querySelectorAll('[data-gap]').forEach(b=>b.classList.toggle('on',(b.dataset.gap==='1')===S.gap));$('gapBox').hidden=S.visao==='mes';$('hDesafio').hidden=!SL&&!NIVEL_META;$('hDesafioTxt').textContent=SL?'Desafio São Luís':NIVEIS_META[NIVEL_META].t;$('fMeta').value=String(NIVEL_META)}
 let B=null;const S={quadC:'',gap:true,sel:new Set(),multi:false,mes:'',visao:'dia',canal:'total',dia:'',reg:'',praca:'',gcv:'',gvo:'',loja:'',cons:'',rk:'gvo',ord:{}};
 // ?canal=vd (botão do Plano VD) abre direto na aba do canal
 {const qc=new URLSearchParams(location.search).get('canal');if(['total','regional','varejo','vd','vddet','cons','hub'].includes(qc))S.canal=qc}
@@ -520,7 +571,7 @@ function fracCurva(c,l,curva){const ate=B[c].ate[l.dia];if(!ate)return 0;if(l.di
 function projCanal(c,g){
  const gm=g.filter(l=>l.meta>0),u=gm.length?gm:g;if(!u.length)return null;
  const meta=sum(u.map(l=>l.meta)),real=sum(u.map(l=>l.real)),src=c==='hub'?'vd':c,mb=sum(u.map(l=>l.mb??l.meta));
- const A0=c==='hub'||!meta?null:((B[src].prior||{})[S.dia]??null),A=A0==null?null:A0/fatorMeta();
+ const A0=c==='hub'||!meta?null:((B[src].prior||{})[S.dia]??null),A=A0==null?null:A0/fatorMeta()/(SL==='desafio'?SLK:1);
  const est=F=>{F=Math.min(1,F);if(F>=1)return real;const pr=A!=null?mb*A:null;if(F<=0)return pr;return pr==null?real/F:F*(real/F)+(1-F)*pr};
  const crv=(l,r)=>c==='varejo'?r[l.shopping?'shopping':'demais']:r;
  const p=est(meta?sum(u.map(l=>l.esp))/meta:fracLoja(c,u[0]));if(p==null||!isFinite(p))return null;
@@ -542,7 +593,7 @@ function projetarMes(ls){
   const hoje=projCanal(c,u.map(x=>({...x,meta:x.mHoje,real:x.rHoje,esp:x.eHoje})));
   const rAnt=sum(u.map(x=>x.rAnt)),mAnt=sum(u.map(x=>x.mAnt)),mFut=sum(u.map(x=>x.mFut)),pH=hoje?hoje.p:sum(u.map(x=>x.rHoje));
   let futuro=0;
-  if(gm.length)futuro=mFut*(mAnt>0?rAnt/mAnt:((B[c==='hub'?'vd':c].prior||{})[S.dia]??1));
+  if(gm.length)futuro=mFut*(mAnt>0?rAnt/mAnt:((B[c==='hub'?'vd':c].prior||{})[S.dia]??1)/(SL==='desafio'?SLK:1));
   else{const d=Object.keys(B[c].ate||{}).filter(x=>x.slice(0,7)===mes&&x<S.dia).length;futuro=d?rAnt/d*fut:0}
   P+=rAnt+pH+futuro;LO+=rAnt+(hoje?hoje.lo:pH)+futuro;HI+=rAnt+(hoje?hoje.hi:pH)+futuro;if(gm.length)PM+=rAnt+pH+futuro;n++;
  }
@@ -608,11 +659,11 @@ function kpis(a,ls){
   <div class="bns">
    ${(()=>{
     const real=kbrl(a.real)+(a.cres!=null?`<span class="cres ${a.cres>=0?'c-ok':'c-bad'}">${a.cres>=0?'+':'−'}${fx(Math.abs(a.cres)*100)}% vs ${(+S.dia.slice(0,4))-1}</span>`:'');
-    const tm=(mes?'Meta do mês':umDia()?'Meta do dia':`Meta dos ${S.sel.size} dias`)+(S.gap&&!mes?' com GAP':'');
+    const tm=(mes?(SL?'Meta do período':'Meta do mês'):umDia()?'Meta do dia':`Meta dos ${S.sel.size} dias`)+(S.gap&&!mes?' com GAP':'');
     return `<div class="card kpi bn"><p class="lbl">Realizado</p><p class="val">${real}</p></div>
      <div class="card kpi bn"><p class="lbl">${tm}</p><p class="val">${a.meta>0?kbrl(a.meta):'sem meta'}</p></div>`})()}
    ${big('GAP',a.meta>0?`${g>=0?'+':'−'}${kbrl(Math.abs(g))}`:'—',a.meta>0?`gap ${g>=0?'up':'dn'}`:'')}
-   ${big(mes?'Projeção do mês':umDia()?'Projeção de fechamento':'Projeção dos dias',a.proj==null?'—':kbrl(a.proj),a.proj==null||!(a.meta>0)?'':'c-'+tom(a.projM/a.meta))}
+   ${big(mes?(SL?'Projeção do período':'Projeção do mês'):umDia()?'Projeção de fechamento':'Projeção dos dias',a.proj==null?'—':kbrl(a.proj),a.proj==null||!(a.meta>0)?'':'c-'+tom(a.projM/a.meta))}
   </div>`;
 }
 
@@ -699,8 +750,8 @@ function horaDias(ok){
 }
 // Visão mês: realizado de cada dia x meta do dia (no dia escolhido, a meta proporcional à parte do dia já passada)
 function graficoMes(){
- $('tAcum').textContent='Receita acumulada no mês × meta';$('tCurva').textContent='Receita por dia × meta';
- $('legAcum').innerHTML=legenda('Realizado acumulado','Meta acumulada','Meta do mês');$('legCurva').innerHTML=legenda('Realizado no dia','Meta do dia');
+ $('tAcum').textContent=SL?'Receita acumulada no período × meta':'Receita acumulada no mês × meta';$('tCurva').textContent='Receita por dia × meta';
+ $('legAcum').innerHTML=legenda('Realizado acumulado','Meta acumulada',SL?'Meta do período':'Meta do mês');$('legCurva').innerHTML=legenda('Realizado no dia','Meta do dia');
  const N=B.diasMes,mes=S.dia.slice(0,7),D=Array(N).fill(0),E=Array(N).fill(0),rows=[];
  for(const c of canaisAtivos())B[c].lojas.forEach(l=>{if(l.dia.slice(0,7)===mes&&passa(l))rows.push([c,l])});
  const mm={};rows.forEach(([c,l])=>{mm[c+'|'+l.id]=(mm[c+'|'+l.id]||0)+l.meta});
@@ -709,9 +760,9 @@ function graficoMes(){
   E[i]+=l.dia===S.dia&&S.dia===[ultimoDia('varejo'),ultimoDia('vd')].sort().pop()?l.meta*fracLoja(c,l):l.meta;if(S.sel.has(l.dia))D[i]+=l.real});
  const acc=[],Ea=[];let a=0,b=0;for(let i=0;i<N;i++){a+=D[i];b+=E[i];acc.push(a);Ea.push(b)}
  const metaMes=sum(Object.values(mm)),di=+S.dia.slice(8)-1,ni=S.dia===[ultimoDia('varejo'),ultimoDia('vd')].sort().pop()?di:-1;
- const lbl=[...Array(N).keys()].map(i=>String(i+1));
- $('chartAcum').innerHTML=barras(lbl,acc,Ea,Math.max(metaMes,acc[N-1],Ea[N-1]),metaMes,di,ni,'meta');
- $('chart').innerHTML=barras(lbl,D,E,Math.max(...D,...E),null,di,ni,'meta');
+ const i0=SL?+SLC.ini.slice(8)-1:0,lbl=[...Array(N).keys()].map(i=>String(i+1)).slice(i0);
+ $('chartAcum').innerHTML=barras(lbl,acc.slice(i0),Ea.slice(i0),Math.max(metaMes,acc[N-1],Ea[N-1]),metaMes,di-i0,ni-i0,'meta');
+ $('chart').innerHTML=barras(lbl,D.slice(i0),E.slice(i0),Math.max(...D,...E),null,di-i0,ni-i0,'meta');
  $('curvaTxt').textContent='';
 }
 
@@ -776,12 +827,12 @@ function tabelaVarejo(ls){
  return tabela('varejo',`Lojas · Varejo (${rows.length})`,`Varejo até ${B.varejo.ate[S.dia]||'—'}`,cols,rows,chips,LEG+LEGV);
 }
 // Pedido médio e itens/pedido de cada ER comparados ao total do VD no dia (todas as ERs com meta, sem filtro)
-function mediaVD(){const ls=B.vd.lojas.filter(l=>naVisao(l.dia)),bol=sum(ls.map(l=>l.bol||0));
+function mediaVD(){const ls=(B._hist||B.vd.lojas).filter(l=>naVisao(l.dia)),bol=sum(ls.map(l=>l.bol||0));
  return bol?{pm:sum(ls.map(l=>l.real))/bol,ipp:sum(ls.map(l=>l.it||0))/bol}:null}
 // Por ER (dia selecionado): meta de pedidos (mesma regra do quadro: últimos 6 dias equivalentes da ER, crescimento
 // dividido entre pedidos e pedido médio, teto no melhor dia) e meta de ativações (Plano VD). Comparação com o esperado até agora.
 function metaPedER(id,M){
- const dom=x=>new Date(x+'T12:00').getDay()===0,eDom=dom(S.dia),ds=B.vd.lojas.filter(l=>l.id===id&&l.dia<S.dia&&dom(l.dia)===eDom&&(l.bol||0)>0).sort((a,b)=>a.dia<b.dia?1:-1);
+ const dom=x=>new Date(x+'T12:00').getDay()===0,eDom=dom(S.dia),ds=(B._hist||B.vd.lojas).filter(l=>l.id===id&&l.dia<S.dia&&dom(l.dia)===eDom&&(l.bol||0)>0).sort((a,b)=>a.dia<b.dia?1:-1);
  if(!ds.length||!(M>0))return null;
  const ult=ds.slice(0,6),tB=sum(ult.map(x=>x.real))/sum(ult.map(x=>x.bol));
  let qB=sum(ult.map(x=>x.bol))/ult.length;
@@ -1031,7 +1082,7 @@ const ABAS_BW={total:'Total canais',regional:'Regional',varejo:'Varejo',vd:'VD',
 function registrarAcesso(){
  if(!window.PulsarUso||!B)return;
  const ult=[ultimoDia('varejo'),ultimoDia('vd')].sort().pop();
- PulsarUso.registrar({pagina:'beauty',aba:`Acompanhamento Diário · ${S.visao==='mes'?'Mês':'Dia'} · ${ABAS_BW[S.canal]||S.canal}`+(NIVEL_META?' · '+NIVEIS_META[NIVEL_META].a:'')+(S.gap&&S.visao!=='mes'?' · com GAP':'')+(S.dia&&S.dia!==ult?` · dia ${S.dia.slice(8)}/${S.dia.slice(5,7)}`:''),
+ PulsarUso.registrar({pagina:'beauty',aba:`Acompanhamento Diário · ${SL?'Desafio São Luís · ':''}${S.visao==='mes'?'Mês':'Dia'} · ${ABAS_BW[S.canal]||S.canal}`+(NIVEL_META?' · '+NIVEIS_META[NIVEL_META].a:'')+(S.gap&&S.visao!=='mes'?' · com GAP':'')+(S.dia&&S.dia!==ult?` · dia ${S.dia.slice(8)}/${S.dia.slice(5,7)}`:''),
   regional:S.reg,praca:S.praca,gvo:S.gvo,loja_id:S.loja});
 }
 // Horários da tarefa agendada que atualiza e publica: de 30 em 30 min das 09:00 às 23:30 e a última às 00:00
@@ -1041,8 +1092,9 @@ function proximaAtualizacao(){const n=new Date(),m=n.getHours()*60+n.getMinutes(
 function render(){
  registrarAcesso();
  document.querySelectorAll('[data-visao]').forEach(b=>b.classList.toggle('on',b.dataset.visao===S.visao));$('lDia').textContent=`${S.visao==='mes'?'Dias do mês':'Dias'} · ${S.sel.size===B.dias.length?'todos':S.sel.size===1?'1 dia':S.sel.size+' dias'}${S.multi?' · clique para marcar ou desmarcar':''}`;
- $('tabs').innerHTML=`<button class="tab rk ${S.canal==='ranking'?'on':''}" data-canal="ranking">${ic('trophy')}Ranking</button>`+
-  CANAIS.map(([k,t,i])=>`<button class="tab ${S.canal===k?'on':''}" data-canal="${k}">${ic(i)}${t}</button>`).join('');
+ painelSL();camposSL();
+ $('tabs').innerHTML=(SL?'':`<button class="tab rk ${S.canal==='ranking'?'on':''}" data-canal="ranking">${ic('trophy')}Ranking</button>`)+
+  CANAIS.filter(([k])=>!SL||k==='vd'||k==='vddet').map(([k,t,i])=>`<button class="tab ${S.canal===k?'on':''}" data-canal="${k}">${ic(i)}${t}</button>`).join('');
 
  const ls=linhas(),a=agg(S.canal==='hub'?ls.filter(l=>l.meta>0):ls);
  $('aviso').innerHTML=!ls.length?'<div class="aviso">Sem meta para este filtro.</div>':'';
@@ -1054,7 +1106,7 @@ function render(){
  $('cardHoraMes').hidden=$('cardCurva').hidden||S.visao!=='mes';
  if(!$('cardHoraMes').hidden)graficoHoraMes();
  if(S.canal!=='ranking'&&S.canal!=='cons'&&S.canal!=='vddet')grafico(S.canal==='hub'?ls.filter(l=>l.meta>0):ls);
- $('cardPraca').hidden=!['total','varejo','vd'].includes(S.canal);
+ $('cardPraca').hidden=!!SL||!['total','varejo','vd'].includes(S.canal);
  if(!$('cardPraca').hidden)graficoPracas(ls);
  const sem=canaisAtivos().flatMap(c=>B[c].semMeta.filter(x=>naVisao(x.dia)).map(x=>({...x,c})));
  // hora em que os dados subiram para o site (data do arquivo publicado); sem ela, a hora do processamento
@@ -1120,7 +1172,7 @@ function linkPlano(){
  return 'index.html'+(q.toString()?'?'+q:'');
 }
 document.addEventListener('click',e=>{const a=e.target.closest('a.pulsebtn');if(a&&B)a.href=linkPlano()},true);
-function usar(j,manterDia){B=j;normalizar();aplicarUrlFiltro();aplicarDesafio();S.mes=B.mes;
+function usar(j,manterDia){BASE=B=j;normalizar();aplicarUrlFiltro();if(SL)B=derivarSL(j);aplicarDesafio();S.mes=B.mes;
  if(!manterDia||![...S.sel].every(d=>B.dias.includes(d))){S.dia=ultimoDoMes();escolher(S.visao==='mes'?diasAte(S.dia):[S.dia])}else escolher([...S.sel]);
  fillMes();fillFiltros();render()}
 $('fMes').addEventListener('change',e=>{carregar(e.target.value).then(j=>usar(j,false)).catch(()=>{$('aviso').innerHTML='<div class="aviso">Não foi possível abrir esse mês.</div>'})});
