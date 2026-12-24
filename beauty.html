@@ -356,6 +356,7 @@ tfoot td{font-weight:800;background:var(--muted);border-bottom:0}
 .treg td.sm{font-weight:800} .treg td.sm.ok{background:color-mix(in oklab,var(--primary) 16%,transparent);color:var(--success-ink)} .treg td.sm.wn{background:color-mix(in oklab,var(--warning) 20%,transparent);color:var(--warning-ink)} .treg td.sm.bd{background:color-mix(in oklab,var(--destructive) 14%,transparent);color:var(--destructive)}
 .treg .rok{color:var(--success-ink)} .treg .rbad{color:var(--destructive)} .rtop{border:2px solid color-mix(in oklab,var(--primary) 45%,transparent)}
 /* Desafio São Luís (tela escondida) */
+.bwlogo,.bwlogo *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #painelSL .slh{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 #painelSL .slb{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 #painelSL table{width:100%;border-collapse:collapse;min-width:640px}
@@ -500,7 +501,11 @@ function trocarSL(v){
  if(entra&&(!BASE||BASE.mes!==SLC.mes))carregar(SLC.mes).then(ir).catch(()=>{$('aviso').innerHTML='<div class="aviso">Não foi possível abrir o desafio.</div>'});
  else ir(BASE);
 }
-{let n=0,t0=0;$('bSL').addEventListener('click',e=>{const a=e.timeStamp;n=a-t0<700?n+1:1;t0=a;if(n===3){n=0;if(B&&!SL)trocarSL('desafio')}})}
+// 3 toques no título (até 1,5 s entre eles). No celular conta o próprio toque: o navegador trataria toques rápidos como zoom ou seleção de texto
+{let n=0,t0=0,p=null;const el=document.querySelector('.bwlogo'),bate=()=>{const a=Date.now();n=a-t0<1500?n+1:1;t0=a;if(n>=3){n=0;if(B&&!SL)trocarSL('desafio')}};
+ el.addEventListener('touchstart',e=>{const x=e.touches[0];p=e.touches.length===1?[x.clientX,x.clientY]:null},{passive:true});
+ el.addEventListener('touchend',e=>{const x=e.changedTouches[0];if(p&&Math.hypot(x.clientX-p[0],x.clientY-p[1])<15){e.preventDefault();bate()}p=null},{passive:false});
+ el.addEventListener('click',bate)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sl]');if(b&&b.dataset.sl!==SL)trocarSL(b.dataset.sl)});
 // GAP de um PDV no dia d = meta acumulada até a véspera − realizado até a véspera (só quando falta venda);
 // distribuído do dia d até o fim do mês pelo peso ajustado (meta do dia ÷ meta dos dias que faltam).
@@ -1194,6 +1199,7 @@ $('fMes').addEventListener('change',e=>{carregar(e.target.value).then(j=>usar(j,
 fetch('data/dia_meses.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[]).then(ms=>{MESES=Array.isArray(ms)?ms:[];
  return carregar(MESES[MESES.length-1]).catch(()=>carregar())}).then(j=>{
  usar(j,false);
+ if(new URLSearchParams(location.search).get('desafio')==='saoluis')trocarSL('desafio');   // link direto
  // identificação de quem acessa (mesma lista de pessoas do painel do mês)
  if(window.PulsarUso)fetch('data/pulsar.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}))
   .then(P=>PulsarUso.iniciar({pessoas:(P&&P.pessoas)||[],planilha:CONF.planilha||{url:'',chave:''},ambiente:CONF.ambiente,pagina:'beauty'}))
