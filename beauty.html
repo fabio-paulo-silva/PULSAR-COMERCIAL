@@ -820,13 +820,25 @@ const colGap={k:'gap',t:'GAP',r:1,v:r=>r.meta>0?r.real-r.meta:null,h:r=>r.meta>0
 const LEG=`<div class="tleg"><span>${sinal('ok')}100% ou mais da meta</span><span>${sinal('warn')}85% a 99%</span><span>${sinal('bad')}abaixo de 85%</span><span class="gap up">${ic('arrow-up')}acima da meta</span><span class="gap dn">${ic('arrow-down')}falta para a meta</span></div>`;
 const LEGV=`<div class="tleg" style="border-top:0;padding-top:0"><span>BM, IPB e % B1 comparados à média do cluster:</span><span>${sinal('ok')}na média ou melhor</span><span>${sinal('warn')}até 5% pior</span><span>${sinal('bad')}mais de 5% pior</span><span>(no % B1, menor é melhor)</span></div>`;
 
+// Performance da loja: mesma nota do consultor (perfConsultores), loja contra as lojas do mesmo cluster na rede toda (QDB com QDB), antes dos filtros.
+// Loja sem BT/BP no período (sem consultor na base) fica sem nota.
+function perfLojas(CB){
+ const g={};B.varejo.lojas.forEach(l=>{if(!S.sel.has(l.dia))return;
+  const x=g[l.id]=g[l.id]||{id:l.id,grupo:/^qdb/i.test(l.nome)?'QDB':l.cluster||'—',real:0,bol:0,it:0,b1:0,perf:null};x.real+=l.real;x.bol+=l.bol||0;x.it+=l.it||0;x.b1+=l.b1||0});
+ const xs=Object.values(g).filter(x=>x.bol&&CB[x.id]&&CB[x.id].bol);
+ xs.forEach(x=>{const c=CB[x.id],k=x.bol/c.bol;x.bt=c.bt*k;x.bp=c.bp*k;x.bpe=c.bpe*k});
+ perfConsultores(xs,umDia()?10:Math.min(100,10*S.sel.size));
+ return Object.fromEntries(xs.map(x=>[x.id,x.perf]));
+}
+const colPerf={k:'perf',t:'Performance',r:1,v:r=>r.perf,h:r=>r.perf==null?TRACO:`<span class="scT ${r.perf<25?'crit':r.perf<50?'alto':r.perf<75?'medio':'pos'}" title="${nivelPerf(r.perf)}">${fx(r.perf)}</span>`,tot:()=>''};
 function tabelaVarejo(ls){
  const M=mediasCluster();
  // BT e BP da loja = soma dos consultores dela nos dias do filtro (taxas aplicadas aos boletos da loja)
  const CB={};if(B.consultores)for(const [id,d,,,b,,,bt,bp,bpe] of B.consultores.linhas){if(!S.sel.has(d))continue;const lj=(B.consultores.info[id]||[])[1];if(!lj)continue;
   const o=CB[lj]=CB[lj]||{bol:0,bt:0,bp:0,bpe:0};o.bol+=b||0;o.bt+=bt||0;o.bp+=bp||0;o.bpe+=bpe||0}
+ const PF=perfLojas(CB);
  const rows=ls.filter(l=>l.canal==='varejo').map(l=>{const m=M[l.cluster||'Sem cluster'],c=CB[l.id],k=c&&c.bol?l.bol/c.bol:0;
-  const x={...l,bm:l.bol?l.real/l.bol:null,ipb:l.bol?l.it/l.bol:null,pb1:l.bol?l.b1/l.bol:null,m,
+  const x={...l,perf:PF[l.id]??null,bm:l.bol?l.real/l.bol:null,ipb:l.bol?l.it/l.bol:null,pb1:l.bol?l.b1/l.bol:null,m,
    bt:c&&c.bol?c.bt*k:0,bp:c&&c.bpe?c.bp*k:0,bpe:c&&c.bpe?c.bpe*k:0,temBT:!!(c&&c.bol)};
   // deixou de realizar: mesmos indicadores do consultor, contra a média do cluster da loja
   x.ref=m&&m.ipb?{ipb:m.ipb,pm:m.bm/m.ipb,b1:m.b1}:null;
@@ -835,6 +847,7 @@ function tabelaVarejo(ls){
  const kpiCl=(r,k,fmt,menor)=>r[k]==null?'<span class="mf">—</span>':`<span class="cv">${fmt(r[k])}${sinal(tomCl(r[k],r.m&&r.m[k],menor),r.m?`Média ${r.cluster}: ${fmt(r.m[k])}`:'')}</span>`;
  const totInd=(rs,k)=>{const bol=tot(rs,'bol');if(!bol)return'—';return k==='bm'?brl(tot(rs,'real')/bol,2):k==='ipb'?fx(tot(rs,'it')/bol,2):pct(tot(rs,'b1')/bol,1)};
  const cols=[{k:'nome',t:'Loja',v:r=>r.nome,h:r=>`<p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.id)} · ${esc(r.cluster||'—')} · ${esc(r.praca)} · ${esc(r.gvo)}</p>`},
+  colPerf,
   {k:'dg',t:rotDG,v:r=>r.dg,h:r=>r.dg==null?TRACO:r.dg>.5?`<b class="c-bad" title="${esc(r.alav.map(([n,v])=>n+' '+kbrl(v)).join(' · '))}">${brl(r.dg,0)}</b>`:'<span class="c-ok">—</span>',tot:rs=>`<b class="c-bad">${brl(tot(rs.filter(r=>r.dg!=null),'dg'),0)}</b>`},
   ...colsBase(),
   {k:'bm',t:'Boleto Médio',r:1,v:r=>r.bm,h:r=>kpiCl(r,'bm',v=>brl(v,2)),tot:rs=>totInd(rs,'bm')},
@@ -843,7 +856,7 @@ function tabelaVarejo(ls){
   {k:'bp',t:'BP',r:1,v:r=>r.bpe?r.bp/r.bpe:null,h:r=>r.bpe?`<span class="${r.bp/r.bpe>=META_BP?'c-ok':'c-bad'}">${pct(r.bp/r.bpe)}</span>`:TRACO,tot:rs=>tot(rs,'bpe')?pct(tot(rs,'bp')/tot(rs,'bpe')):TRACO},
   {k:'bt',t:'BT',r:1,v:r=>r.temBT&&r.bol?r.bt/r.bol:null,h:r=>r.temBT&&r.bol?`<span class="${r.bt/r.bol>=META_BT?'c-ok':'c-bad'}">${pct(r.bt/r.bol)}</span>`:TRACO,tot:rs=>{const q=rs.filter(r=>r.temBT);return tot(q,'bol')?pct(tot(q,'bt')/tot(q,'bol')):TRACO}},
   colGap];
- const chips=`<div class="cl"><span>BM, Itens/Boleto e % B1 comparados com a média do cluster da loja</span><span>BT meta ${pct(META_BT)} · BP meta ${pct(META_BP)}</span><span>Deixou de realizar = IPB, preço médio e % B1 abaixo do cluster + BT e BP abaixo da meta, em R$ (passe o mouse para ver onde)</span></div>`;
+ const chips=`<div class="cl"><span>BM, Itens/Boleto e % B1 comparados com a média do cluster da loja</span><span>BT meta ${pct(META_BT)} · BP meta ${pct(META_BP)}</span><span>Performance (0 a 100) = mesma nota dos consultores, contra as lojas do mesmo cluster na rede</span><span>Deixou de realizar = IPB, preço médio e % B1 abaixo do cluster + BT e BP abaixo da meta, em R$ (passe o mouse para ver onde)</span></div>`;
  return tabela('varejo',`Lojas · Varejo (${rows.length})`,`Varejo até ${B.varejo.ate[S.dia]||'—'}`,cols,rows,chips,LEG+LEGV);
 }
 // Pedido médio e itens/pedido de cada ER comparados ao total do VD no dia (todas as ERs com meta, sem filtro)
@@ -998,7 +1011,7 @@ function tabelaCons(){
  const T=(rs,k)=>sum(rs.map(r=>r[k]));
  const nm={k:'nome',t:'Consultor',v:r=>r.nome,h:r=>`<p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.loja)}${r.gvo?' · '+esc(r.gvo):''}</p>`};
  const cols=[nm,
-  {k:'perf',t:'Performance',r:1,v:r=>r.perf,h:r=>r.perf==null?TRACO:`<span class="scT ${r.perf<25?'crit':r.perf<50?'alto':r.perf<75?'medio':'pos'}" title="${nivelPerf(r.perf)}">${fx(r.perf)}</span>`,tot:()=>''},
+  colPerf,
   {k:'dg',t:rotDG,r:1,v:r=>r.dg,h:r=>r.dg==null?TRACO:r.dg>.5?`<b class="c-bad" title="${esc(r.alav.map(([n,v])=>n+' '+kbrl(v)).join(' · '))}">${brl(r.dg)}</b>`:'<span class="c-ok">—</span>',tot:rs=>`<b class="c-bad">${brl(T(rs.filter(r=>r.dg!=null),'dg'))}</b>`},
   {k:'onde',t:'Onde está o dinheiro',v:r=>r.alav.length?r.alav[0][1]:0,h:r=>r.alav.length?`<span style="font-size:12px">${`<b>${r.alav[0][0]}</b> ${kbrl(r.alav[0][1])}`}</span>`:TRACO,tot:()=>''},
   {k:'meta',t:M_?'Meta do mês':'Meta do dia',r:1,v:r=>r.meta,h:r=>r.meta>0?brl(r.meta):SEMMETA,tot:rs=>brl(T(rs,'meta'))},
