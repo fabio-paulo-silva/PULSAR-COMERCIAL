@@ -1118,8 +1118,8 @@ function registrarAcesso(){
  PulsarUso.registrar({pagina:'beauty',aba:`Acompanhamento Diário · ${SL?'Desafio São Luís · ':''}${S.visao==='mes'?'Mês':'Dia'} · ${ABAS_BW[S.canal]||S.canal}`+(NIVEL_META?' · '+NIVEIS_META[NIVEL_META].a:'')+(S.gap&&S.visao!=='mes'?' · com GAP':'')+(S.dia&&S.dia!==ult?` · dia ${S.dia.slice(8)}/${S.dia.slice(5,7)}`:''),
   regional:S.reg,praca:S.praca,gvo:S.gvo,loja_id:S.loja});
 }
-// Horários da tarefa agendada que atualiza e publica: de 30 em 30 min das 09:00 às 23:30 e a última às 00:00
-const AGENDA=[...Array(30).keys()].map(i=>9*60+i*30).concat([24*60]);
+// Horários da tarefa agendada que atualiza e publica: de 30 em 30 min das 09:07 às 23:37 e a última às 00:07 (o download começa nos minutos 25 e 55)
+const AGENDA=[7,...Array.from({length:30},(_,i)=>9*60+7+i*30),24*60+7];
 function proximaAtualizacao(){const n=new Date(),m=n.getHours()*60+n.getMinutes(),x=AGENDA.find(t=>t>m);const t=x==null?AGENDA[0]:x;
  return `${String(Math.floor(t/60)%24).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`+(x==null?' (amanhã)':'')}
 function render(){
