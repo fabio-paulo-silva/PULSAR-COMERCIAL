@@ -640,7 +640,7 @@ function fillFiltros(){
  const ls={};for(const c of ['varejo','vd'])B[c].lojas.forEach(l=>{if(ok(l)&&(!S.gvo||l.gvo===S.gvo))ls[l.id]=`${l.nome} (${l.id})${c==='vd'?' · VD':''}`});
  $('fLoja').innerHTML='<option value="">Todas</option>'+Object.entries(ls).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([i,t])=>`<option value="${esc(i)}" ${i===S.loja?'selected':''}>${esc(t)}</option>`).join('');
  // Consultor (só na aba Consultores): consultores das lojas do filtro, sem o gestor que vende na própria loja
- const C=B.consultores,lj={};B.varejo.lojas.forEach(l=>{if(!lj[l.id])lj[l.id]=l});
+ const C=consPessoa(),lj={};B.varejo.lojas.forEach(l=>{if(!lj[l.id])lj[l.id]=l});
  const cs=C&&C.info?Object.entries(C.info).filter(([,inf])=>{const l=lj[inf[1]];return l&&ok(l)&&(!S.gvo||l.gvo===S.gvo)&&(!S.loja||l.id===S.loja)&&!mesmoNome(inf[0],l.gvo)&&!mesmoNome(inf[0],l.gcv)})
   .map(([id,inf])=>[id,`${inf[0]} · ${lj[inf[1]].nome}`]).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')):[];
  if(S.cons&&!cs.some(([i])=>i===S.cons))S.cons='';
@@ -966,9 +966,28 @@ function quadroConsDia(rows,med,rotulo){
 }
 // valor colorido contra a média do cluster (verde melhor, vermelho pior); menor=true quando menor é melhor (% B1)
 const vsCl=(v,ref,f,menor)=>ref?`<span class="${(menor?v<=ref:v>=ref)?'c-ok':'c-bad'}" title="média do cluster ${f(ref)}">${f(v)}</span>`:f(v);
+// Uma linha por consultor (código): soma as vendas dele em todas as lojas do mês; a loja dele é a de maior receita no mês.
+// Meta repetida do mesmo consultor na mesma loja e dia (cadastro com sobrenome diferente) conta uma vez.
+// O gestor que vende na própria loja fica de fora. As contas por loja continuam em B.consultores.
+const _consP=new WeakMap();
+function consPessoa(){
+ const C=B.consultores;if(!C||!C.linhas)return C;if(_consP.has(C))return _consP.get(C);
+ const lj={};B.varejo.lojas.forEach(l=>{if(!lj[l.id])lj[l.id]=l});
+ const cod=id=>id.startsWith('n:')?id:id.split('@')[0],P={},D={},mt={};
+ for(const [id,d,m,r,...q] of C.linhas){
+  const inf=C.info[id]||[id,''],l=lj[inf[1]];if(l&&(mesmoNome(inf[0],l.gvo)||mesmoNome(inf[0],l.gcv)))continue;
+  const c=cod(id),p=P[c]=P[c]||{},e=p[id]=p[id]||{nome:inf[0],loja:inf[1],rec:0,meta:0};
+  const k=c+'|'+d,o=D[k]=D[k]||[c,d,0,0,0,0,0,0,0,0],mk=id+'|'+d,dm=Math.max(0,(m||0)-(mt[mk]||0));mt[mk]=(mt[mk]||0)+dm;
+  e.rec+=r||0;e.meta+=dm;o[2]+=dm;o[3]+=r||0;q.forEach((v,i)=>o[4+i]+=v||0)}
+ const info={};for(const c in P){const es=Object.values(P[c]).sort((a,b)=>b.rec-a.rec||b.meta-a.meta),n=es.find(e=>e.nome!=='Sem Nome')||es[0];
+  info[c]=[n.nome,es[0].loja,es.filter(e=>e.rec>0).map(e=>[(lj[e.loja]||{}).nome||e.loja,e.rec])]}
+ const out={info,linhas:Object.values(D)};_consP.set(C,out);return out;
+}
+// "soma de N lojas", com a venda de cada uma ao passar o mouse
+const somaLojas=v=>v&&v.length>1?` · <span title="${esc('Venda no mês: '+v.map(([n,r])=>n+' '+brl(r)).join(' · '))}">soma de ${v.length} lojas</span>`:'';
 let GAPC=null;
 function gapConsultores(){   // id|dia -> meta com GAP (sobre a meta já com desafio/pódio)
- const f=fatorMeta(),g={};for(const [id,d,m,r] of B.consultores.linhas)(g[id]=g[id]||[]).push([d,m*f,r]);
+ const f=fatorMeta(),g={};for(const [id,d,m,r] of consPessoa().linhas)(g[id]=g[id]||[]).push([d,m*f,r]);
  const out={};for(const id in g){const ls=g[id].sort((a,b)=>a[0]<b[0]?-1:1),mg=metaComGap(ls);for(const d in mg)out[id+'|'+d]=mg[d]}
  return out;
 }
@@ -977,7 +996,7 @@ const tokNome=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLower
 const mesmoNome=(a,b)=>{const x=tokNome(a),y=tokNome(b);return x.length>0&&y.length>0&&x[0]===y[0]&&x[x.length-1]===y[y.length-1]};
 // Performance por dia (fim da aba Consultores): dias do mês até o último com venda, nota de cada dia (perf_temporal.js)
 function perfTemporalDia(){
- const C=B.consultores;if(!window.PerfTemporal||!C||!C.linhas.length)return;
+ const C=consPessoa();if(!window.PerfTemporal||!C||!C.linhas.length)return;
  const mes=S.dia.slice(0,7),ult=ultimoDado(),lj={};B.varejo.lojas.forEach(l=>{if(!lj[l.id])lj[l.id]=l});
  const ds=B.dias.filter(d=>d.slice(0,7)===mes&&d<=ult),ix=Object.fromEntries(ds.map((d,k)=>[d,k])),g={};
  for(const [id,d,,r,b,i,b1,bt,bp,bpe] of C.linhas){const k=ix[d];if(k==null||!(b>0))continue;
@@ -987,7 +1006,7 @@ function perfTemporalDia(){
  PerfTemporal.mount($('ptemp'),{dias:ds.map(d=>({lab:d.slice(8,10)+'/'+d.slice(5,7)})),cons:Object.values(g),init:{praca:S.praca||'',gvo:S.gvo||'',loja:S.loja||''},metaBT:META_BT,metaBP:META_BP});
 }
 function tabelaCons(){
- const C=B.consultores;if(!C||!C.linhas.length)return '<div class="card"><div class="card-hd"><div><h2>Consultores</h2></div></div><p class="mf" style="padding:16px 20px">Sem metas por consultor neste mês.</p></div>';
+ const C=consPessoa();if(!C||!C.linhas.length)return '<div class="card"><div class="card-hd"><div><h2>Consultores</h2></div></div><p class="mf" style="padding:16px 20px">Sem metas por consultor neste mês.</p></div>';
  const lj={};B.varejo.lojas.forEach(l=>{if(!lj[l.id])lj[l.id]=l});
  const f=fatorMeta(),mes=S.dia.slice(0,7),g={},M_=S.visao==='mes';
  GAPC=S.gap&&!M_?gapConsultores():null;
@@ -995,7 +1014,7 @@ function tabelaCons(){
   if(d.slice(0,7)!==mes||(!M_&&!S.sel.has(d)))continue;
   const inf=C.info[id]||[id,''],l=lj[inf[1]];
   if(l&&(mesmoNome(inf[0],l.gvo)||mesmoNome(inf[0],l.gcv)))continue;
-  const x=g[id]=g[id]||{id,nome:inf[0],l,loja:l?l.nome:inf[1],gvo:l?l.gvo:'',grupo:l&&/^qdb/i.test(l.nome)?'QDB':(l&&l.cluster)||'—',meta:0,real:0,bol:0,it:0,b1:0,bt:0,bp:0,bpe:0,perf:null};
+  const x=g[id]=g[id]||{id,nome:inf[0],l,lojasV:inf[2],loja:l?l.nome:inf[1],gvo:l?l.gvo:'',grupo:l&&/^qdb/i.test(l.nome)?'QDB':(l&&l.cluster)||'—',meta:0,real:0,bol:0,it:0,b1:0,bt:0,bp:0,bpe:0,perf:null};
   x.meta+=GAPC?(GAPC[id+'|'+d]??m*f):m*f;
   if(S.sel.has(d)){x.real+=r;x.bol+=b;x.it+=i;x.b1+=b1||0;x.bt+=bt||0;x.bp+=bp||0;x.bpe+=bpe||0}
  }
@@ -1009,7 +1028,7 @@ function tabelaCons(){
  if(!S.ord.cons)S.ord.cons={k:'dg',d:-1};
  const com=rows.filter(r=>r.meta>0);
  const T=(rs,k)=>sum(rs.map(r=>r[k]));
- const nm={k:'nome',t:'Consultor',v:r=>r.nome,h:r=>`<p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.loja)}${r.gvo?' · '+esc(r.gvo):''}</p>`};
+ const nm={k:'nome',t:'Consultor',v:r=>r.nome,h:r=>`<p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.loja)}${r.gvo?' · '+esc(r.gvo):''}${somaLojas(r.lojasV)}</p>`};
  const cols=[nm,
   colPerf,
   {k:'dg',t:rotDG,r:1,v:r=>r.dg,h:r=>r.dg==null?TRACO:r.dg>.5?`<b class="c-bad" title="${esc(r.alav.map(([n,v])=>n+' '+kbrl(v)).join(' · '))}">${brl(r.dg)}</b>`:'<span class="c-ok">—</span>',tot:rs=>`<b class="c-bad">${brl(T(rs.filter(r=>r.dg!=null),'dg'))}</b>`},

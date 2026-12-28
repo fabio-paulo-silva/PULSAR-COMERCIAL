@@ -847,7 +847,7 @@ function init(json){
  lojas=D.lojas.filter(l=>sum(l.meta)>0);
  {const G={};(D.pessoas||[]).forEach(p=>(p.lojas||[]).forEach(id=>{(G[id]=G[id]||[]).push(p.nome)}));D.lojas.forEach(l=>{(G[l.id]=G[l.id]||[]).push(l.gestor)});
   D.consultores=D.consultores.filter(c=>!(G[c.loja]||[]).some(n=>mesmoNome(c.nome,n)))}
- cons=juntaDigitais(D.consultores);
+ cons=juntaConsultores(D.consultores);
  PB=D.planoBM||null;if(PB&&PB.b1Meta)F.b1=PB.b1Meta;
  guardar(lojas);guardar(cons);
  // mantém o dia escolhido ao trocar a meta (oficial/desafio); ao trocar de mês, volta para hoje.
@@ -878,21 +878,29 @@ function diaTxt(){
  const w=['dom','seg','ter','qua','qui','sex','sáb'][new Date(ANO,MES,REF).getDay()];
  return `Objetivos de ${w} ${dd(REF)}${ehFuturo()?' (futuro)':ehPassado()?' (dia anterior)':''} · ${LAST?`resultado até ${dd(LAST)}`:'início do mês'}`;
 }
-// Consultores digitais (WhatsApp, várias lojas; lista em processar_dados.py): as entradas de cada loja viram uma pessoa só.
-// A "loja" dela é a de maior receita; "lojas" guarda todas. Fica fora do time das lojas e é comparada com o grupo digital.
+// Um consultor por código: as entradas de cada loja viram uma pessoa só (vendas, boletos e itens somados em todas as lojas).
+// A "loja" dela é a de maior receita no mês; "lojas" guarda todas e "ids" as entradas originais (ações registradas usam cod@loja).
+// Meta repetida na mesma loja (cadastro com sobrenome diferente) conta uma vez.
+// Digitais (WhatsApp; lista em processar_dados.py) ficam fora do time das lojas e são comparados com o grupo digital.
 const SERIES=['rec','bol','it','b1','br','bt','bp','bpe'];
-function juntaDigitais(lst){
- const out=[],dg={};
- lst.forEach(c=>{if(!c.digital){out.push(c);return}
-  const cod=c.id.split('@')[0],g=dg[cod]=dg[cod]||{id:'dig:'+cod,nome:c.nome,digital:true,lojas:[],_rec:{}};
-  if(lojaById(c.loja)){g.lojas.push(c.loja);g._rec[c.loja]=sum(c.rec)}
-  SERIES.forEach(k=>{g[k]=g[k]||[];(c[k]||[]).forEach((v,i)=>g[k][i]=(g[k][i]||0)+v)});
-  if(c.meta){g.meta=g.meta||[];c.meta.forEach((v,i)=>g.meta[i]=(g.meta[i]||0)+v)}
-  if(c.ant){g.ant=g.ant||{rec:[],bol:[],it:[]};for(const k in g.ant)(c.ant[k]||[]).forEach((v,i)=>g.ant[k][i]=(g.ant[k][i]||0)+v)}});
- Object.values(dg).forEach(g=>{if(!g.lojas.length)return;g.loja=[...g.lojas].sort((a,b)=>g._rec[b]-g._rec[a])[0];
-  SERIES.forEach(k=>{for(let i=0;i<LAST;i++)g[k][i]=g[k][i]||0});out.push(g)});
+function juntaConsultores(lst){
+ const g={},out=[];
+ lst.forEach(c=>{const k=c.id.startsWith('n:')?c.id:c.id.split('@')[0];(g[k]=g[k]||[]).push(c)});
+ for(const k in g){
+  const es=g[k],dig=es.some(c=>c.digital);if(es.length===1&&!dig){out.push(es[0]);continue}
+  const recL={},metaL={};es.forEach(c=>{if(!lojaById(c.loja))return;recL[c.loja]=(recL[c.loja]||0)+sum(c.rec);metaL[c.loja]=Math.max(metaL[c.loja]||0,sum(c.meta||[]))});
+  const ls=Object.keys(recL).sort((a,b)=>recL[b]-recL[a]||metaL[b]-metaL[a]);if(!ls.length){if(!dig)out.push(...es);continue}
+  const ord=[...es].sort((a,b)=>sum(b.rec)-sum(a.rec)),pr=ord.find(c=>c.loja===ls[0]);
+  const p={id:dig?'dig:'+k:pr.id,ids:[...new Set(es.map(c=>c.id))],nome:(ord.find(c=>c.nome!=='Sem Nome')||pr).nome,loja:ls[0],lojas:ls,recL,plano:pr.plano||null};
+  if(dig)p.digital=true;
+  SERIES.forEach(s=>{p[s]=Array(LAST).fill(0);es.forEach(c=>(c[s]||[]).forEach((v,i)=>p[s][i]=(p[s][i]||0)+(v||0)))});
+  const vistos=new Set();es.forEach(c=>{if(!c.meta||vistos.has(c.id))return;vistos.add(c.id);p.meta=p.meta||[];c.meta.forEach((v,i)=>p.meta[i]=(p.meta[i]||0)+(v||0))});
+  es.forEach(c=>{if(!c.ant)return;p.ant=p.ant||{rec:[],bol:[],it:[]};for(const s in p.ant)(c.ant[s]||[]).forEach((v,i)=>p.ant[s][i]=(p.ant[s][i]||0)+(v||0))});
+  out.push(p)}
  return out;
 }
+// "soma de N lojas", com a venda de cada uma ao passar o mouse
+const somaLojas=c=>{const v=c.digital?[]:(c.lojas||[]).filter(i=>c.recL[i]>0);return v.length>1?` · <span title="${esc('Venda no mês: '+v.map(i=>lojaById(i).nome+' '+brl(c.recL[i])).join(' · '))}">soma de ${v.length} lojas</span>`:''};
 const naEscopo=(c,ids)=>ids.has(c.loja)||(c.digital&&c.lojas.some(x=>ids.has(x)));
 let DIGTEAM=null;
 // Recalcula lojas, consultores e médias de time para as datas selecionadas.
@@ -1138,7 +1146,7 @@ const st=m=>m.proj>=1?['p-ok','No ritmo']:m.proj>=.96?['p-warn','Atenção']:m.p
 const tone=(ok,warn)=>ok?'c-ok':warn?'c-warn':'c-bad';
 const ic=(n,cls='')=>`<i data-lucide="${n}" class="${cls}"></i>`;
 const lojaById=id=>lojas.find(l=>l.id===id);
-const consById=id=>cons.find(c=>c.id===id);
+const consById=id=>cons.find(c=>c.id===id||(c.ids&&c.ids.includes(id)));
 function perTxt(){
  const a=selArr();if(!a.length)return 'sem dias fechados no mês';
  if(a.length===LAST&&a[0]===1)return `mês até ${dd(LAST)}`;
@@ -2076,7 +2084,7 @@ function vMetaCons(ls){
   </div>
   <div class="card"><div class="card-hd"><div><h2>Meta por consultor</h2><p>Meta do mês e do dia de cada consultor · realizado até ${dd(LAST)}</p></div><span class="icchip t-primary">${ic('target')}</span></div>
   <div class="tw tall"><table><thead><tr>${sortTh('mc','nome','Consultor')}${sortTh('mc','mes','Meta do mês','r')}${sortTh('mc','rec','Realizado','r')}${sortTh('mc','at','% do mês','r')}${sortTh('mc','gap','GAP até ontem','r')}${sortTh('mc','dia','Meta do dia','r')}${sortTh('mc','hoje','Meta de hoje','r')}${ehPassado()?'<th class="r">Realizado no dia</th>':''}</tr></thead><tbody>
-  ${rows.map(r=>`<tr><td><p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.loja)}${r.gvo?' · '+esc(r.gvo):''}</p></td>
+  ${rows.map(r=>`<tr><td><p class="nm">${esc(r.nome)}</p><p class="sub">${esc(r.loja)}${r.gvo?' · '+esc(r.gvo):''}${somaLojas(r.c)}</p></td>
    <td class="r tnum">${r.mes?brl(r.mes):'<span class="mf">sem meta</span>'}</td><td class="r tnum"><b>${brl(r.rec)}</b></td><td class="r tnum">${r.at==null?'<span class="mf">—</span>':pct(r.at,1)}</td>
    <td class="r tnum ${r.gap==null?'mf':r.gap>=0?'c-ok':'c-bad'}">${r.gap==null?'—':(r.gap>=0?'+':'−')+brl(Math.abs(r.gap))}</td>
    <td class="r tnum">${r.mes?brl(r.dia):'<span class="mf">—</span>'}</td><td class="r tnum"><b>${r.mes?brl(r.hoje):'<span class="mf">—</span>'}</b></td>
@@ -2316,7 +2324,7 @@ function perfil(c){
  const padrinho=pad_&&(porIpb?pad_.m.ipb>m.ipb*1.05:pad_.m.pm>m.pm*1.05)?pad_:null;
  return c._p={k,t,tl,idx,iBol,iIpb,iPm,lim,padrinho};
 }
-const ultAcao=c=>acoesMes().filter(x=>x.cons===c.id).sort((a,b)=>b.dia-a.dia)[0];
+const ultAcao=c=>acoesMes().filter(x=>(x.cons===c.id||(c.ids&&c.ids.includes(x.cons)))).sort((a,b)=>b.dia-a.dia)[0];
 // Mix do boleto do consultor em 3 quadros: %B1 contra a loja (menor é melhor), BT e BP contra a meta de penetração
 function btbpLinha(m,b1ref,b1lb='time'){
  const L={pb1:b1ref},q=(lb,icn,v,ok,ref)=>`<div class="mx ${ok?'ok':'no'}"><span class="l">${ic(icn)}${lb}</span><b>${pct(v)}</b><small>${ref}</small></div>`;
@@ -2436,7 +2444,7 @@ function tabelaCons(lst,titulo,sub,ic_){
  return `<div class="card"><div class="card-hd"><div><h2>${titulo}</h2><p>${sub}</p></div><span class="icchip t-accent">${ic(ic_)}</span></div>
   <div class="tw tall t15"><table class="tcons"><thead><tr>${sortTh('cons','nome','Consultor')}${sortTh('cons','emJogo','Deixou de realizar no mês','r')}<th>Onde está o dinheiro</th>${sortTh('cons','q','Performance','r')}${sortTh('cons','bm','Boleto médio','r')}${sortTh('cons','bolDia','Boletos/dia','r')}${sortTh('cons','ipb','IPB','r')}${sortTh('cons','pb1','%B1','r')}${sortTh('cons','pBT','BT · BP','r')}${sortTh('cons','pm','Preço médio','r')}<th></th></tr></thead><tbody>
   ${rows.map(c=>{const p=perfil(c),P=PERFIS[p.k],m=c.m,t=p.t,l=lojaById(c.loja),ua=ultAcao(c),q=qualCons(c),[nv,nt]=qNivel(q.q),r=q.ref||{};
-   return `<tr><td><p class="nm" title="${esc(P.n)}">${esc(c.nome)}</p><p class="sub">${c.digital?`WhatsApp · ${c.lojas.length} loja${c.lojas.length>1?'s':''}`:esc(l.nome)}</p></td>
+   return `<tr><td><p class="nm" title="${esc(P.n)}">${esc(c.nome)}</p><p class="sub">${c.digital?`WhatsApp · ${c.lojas.length} loja${c.lojas.length>1?'s':''}`:esc(l.nome)+somaLojas(c)}</p></td>
    <td class="r tnum">${q.ok?`<b class="${q.emJogo>0?'c-bad':'c-ok'}" title="IPB ${kbrl(q.eIpb)} · preço médio ${kbrl(q.ePm)} · %B1 ${kbrl(q.eB1)} · BT ${kbrl(q.eBT)} · BP ${kbrl(q.eBP)}">${q.emJogo>0?kbrl(q.emJogo):'—'}</b>`:'<span class="mf">—</span>'}</td>
    <td style="white-space:normal;min-width:100px;font-size:12px">${q.ok&&q.alav.length?`<b>${q.alav[0][0]}</b> ${kbrl(q.alav[0][1])}`:'<span class="mf">—</span>'}</td>
    <td class="r tnum">${q.ok?`<span class="scT ${nv}" title="${nt} · ${q.gl}">${fx(q.q)}</span>`:'<span class="mf">—</span>'}</td>
