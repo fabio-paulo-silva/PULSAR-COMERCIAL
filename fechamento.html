@@ -152,7 +152,7 @@ function render(){
  <section class="cd"><header><h2>Hora a hora</h2><div class="leg">${cs.map(c=>`<span><i style="background:${COR[c]}"></i>${CN[c]}</span>`).join('')}<span><i class="m"></i>Meta da hora</span></div></header>${grafico(us)}</section>
  <section class="cd" id="tP"><header><h2>Praças</h2></header>${tabela('op',pr,S.op,'Praça',agr(doCanal(J.unid)))}</section>
  <section class="cd" id="tL"><header><h2>Lojas e ERs${S.praca?' · '+esc(S.praca):''}</h2></header>${tabela('ol',us.map(u=>({...u,...agr([u])})),S.ol,'Loja / ER',t)}</section>
- <p class="nota">Vendas de 30/12 às 17:00 até 31/12 às 19:00. VD: Valor Praticado dos pedidos com nota emitida, dados até ${hm(J.ate.vd)}. Varejo: receita líquida menos trocas, dados até ${hm(J.ate.varejo)}. Meta de cada loja pelo peso da meta dela nos dois dias e da venda por hora em 30 e 31/12/2025. Traço branco na barra: onde deveria estar agora. Ritmo: realizado ÷ deveria estar.</p>`;
+ <p class="nota">Vendas de 30/12 às 17:00 até 31/12 às 19:00. VD: Valor Praticado dos pedidos com nota emitida, pela hora em que o pedido foi feito, dados até ${hm(J.ate.vd)}. Varejo: receita líquida menos trocas, dados até ${hm(J.ate.varejo)}. Meta de cada loja pelo peso da meta dela nos dois dias e da venda por hora em 30 e 31/12/2025. Traço branco na barra: onde deveria estar agora. Ritmo: realizado ÷ deveria estar.</p>`;
  ['tP','tL'].forEach((i,q)=>{$(i).querySelector('.tw').scrollTop=roll[q]});
 }
 document.addEventListener('click',e=>{const c=e.target.closest('[data-c]'),o=e.target.closest('[data-o]'),p=e.target.closest('[data-p]');
